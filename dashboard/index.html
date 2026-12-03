@@ -6401,19 +6401,39 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     if(!key&&!relayKey){document.getElementById('g2b-keybox').hidden=false;say('인증키를 입력해 주세요');return}
     var MV=window.__MATCHV;if(!MV||!MV.rows){say('이 화면에서는 불러오기를 쓸 수 없습니다');return}
     var btn=document.getElementById('g2b-btn');btn.disabled=true;say('불러오는 중…');
-    var end=new Date(),bgn=new Date(end.getTime()-14*864e5),got=[],page=1,total=0;
-    try{
-      for(;page<=10;page++){
-        var qs='pageNo='+page+'&numOfRows=200&inqryDiv=1&inqryBgnDt='+fmt(bgn)+'&inqryEndDt='+fmt(end)+'&type=json';
-        var u=RELAY?RELAY+'?'+qs+(key?'&serviceKey='+encodeURIComponent(key):''):EP+'?serviceKey='+encodeURIComponent(key)+'&'+qs;
-        var r=await fetch(u);var j=null;try{j=await r.json()}catch(_){}
-        var er=apiErr(j);if(er)throw new Error(er);
-        if(!r.ok||!j)throw new Error('HTTP '+r.status);
-        var b=(j.response&&j.response.body)||{};
-        var it=b.items;if(it&&it.item)it=it.item;if(!Array.isArray(it))it=it?[it]:[];
-        total=+b.totalCount||total;got=got.concat(it);
-        if(got.length>=total||!it.length)break;
+    var end=new Date(),bgn=new Date(end.getTime()-14*864e5),got=[],calls=0;
+    /* 한 구간을 페이지 단위로 받는다. '입력범위값 초과'(코드 07)이면 한 번에 받는 건수를 줄이고, 그래도 안 되면 기간을 반으로 나눠 다시 받는다. */
+    async function one(b0,e0,page,rows){
+      if(++calls>80)throw new Error('호출이 너무 많아 중단했습니다(80회). 잠시 뒤 다시 눌러 주세요');
+      var qs='pageNo='+page+'&numOfRows='+rows+'&inqryDiv=1&inqryBgnDt='+fmt(b0)+'&inqryEndDt='+fmt(e0)+'&type=json';
+      var u=RELAY?RELAY+'?'+qs+(key?'&serviceKey='+encodeURIComponent(key):''):EP+'?serviceKey='+encodeURIComponent(key)+'&'+qs;
+      var r=await fetch(u);var j=null;try{j=await r.json()}catch(_){}
+      var er=apiErr(j);if(er)throw new Error(er);
+      if(!r.ok||!j)throw new Error('HTTP '+r.status);
+      var b=(j.response&&j.response.body)||{};
+      var it=b.items;if(it&&it.item)it=it.item;if(!Array.isArray(it))it=it?[it]:[];
+      return {it:it,total:+b.totalCount||0};
+    }
+    async function span(b0,e0,rows){
+      var out=[],total=0;
+      for(var page=1;page<=30;page++){
+        var res;
+        try{res=await one(b0,e0,page,rows)}catch(e){
+          if(page===1&&/코드 0?7\b/.test(e.message||'')){
+            if(rows>100)return span(b0,e0,100);
+            if(e0-b0>864e5){var mid=new Date(b0.getTime()+Math.floor((e0-b0)/2/6e4)*6e4);
+              return (await span(b0,mid,rows)).concat(await span(new Date(mid.getTime()+6e4),e0,rows))}
+          }
+          throw e;
+        }
+        out=out.concat(res.it);total=res.total||total;
+        say('불러오는 중… '+(got.length+out.length)+'건');
+        if(out.length>=total||!res.it.length)break;
       }
+      return out;
+    }
+    try{
+      got=await span(bgn,end,200);
     }catch(e){
       btn.disabled=false;
       var m=e&&e.message?e.message:String(e);

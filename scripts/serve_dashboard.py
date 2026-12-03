@@ -58,6 +58,12 @@ def has_rows(body):
         return False
 
 
+def key_error(body):
+    """인증키 문제(20·30·31·32) 응답인지."""
+    t = body.decode('utf-8', 'replace')
+    return bool(re.search(r'"(?:resultCode|returnReasonCode)"\s*:\s*"(?:20|30|31|32)"|<returnReasonCode>(?:20|30|31|32)<', t))
+
+
 def fetch(ep, key, params):
     """(HTTP 코드, 본문, 요약) — 연결 실패는 3번까지 다시 시도."""
     url = ep + '?' + urllib.parse.urlencode({'serviceKey': key, **params})
@@ -118,15 +124,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         params.setdefault('type', 'json')
         global ENDPOINT
         order = [ENDPOINT] + [e for e in ENDPOINTS if e != ENDPOINT]
-        result = None
+        best = None  # (점수, 주소, 코드, 본문): 결과 있음 3 > 인증키는 통과 2 > 그 밖 1
         for ep in order:
             code, body, info = fetch(ep, key, params)
             log(f'  ↳ {ep.rsplit("/", 1)[-1]}: {info}')
-            if result is None or (code == 200 and has_rows(body)):
-                result = (code, body)
-            if code == 200 and has_rows(body):
-                ENDPOINT = ep
+            score = 3 if code == 200 and has_rows(body) else 1 if key_error(body) or code >= 400 else 2
+            if best is None or score > best[0]:
+                best = (score, ep, code, body)
+            if score == 3:
                 break
+        if best[0] >= 2:
+            ENDPOINT = best[1]
+        result = best[2:]
         self.pass_through(*result)
 
     def pass_through(self, code, body):
