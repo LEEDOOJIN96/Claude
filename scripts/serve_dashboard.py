@@ -130,9 +130,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         msg = re.sub(r'serviceKey=[^&\s"]*', 'serviceKey=***', fmt % args)
         log(msg)
 
+    def cross(self):
+        """claude.ai 앱 화면처럼 다른 주소에서 온 요청인지(이 PC 화면이 아닌지)."""
+        o = self.headers.get('Origin')
+        return bool(o) and not re.match(r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$', o)
+
+    def cors(self):
+        # 앱(claude.ai) 화면이 이 PC의 중계 서버를 부를 수 있게 허용. 다른 주소에서 온 요청에는
+        # 환경 변수 인증키를 쓰지 않으므로(화면이 보낸 키만 전달) 다른 사이트가 키를 빌려 쓸 수 없습니다.
+        if self.headers.get('Origin'):
+            self.send_header('Access-Control-Allow-Origin', self.headers['Origin'])
+            self.send_header('Vary', 'Origin')
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.cors()
+        self.send_header('Access-Control-Allow-Methods', 'GET')
+        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Max-Age', '600')
+        self.end_headers()
+
     def send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self.send_response(code)
+        self.cors()
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
@@ -142,13 +164,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         if u.path == '/api/nara/status':
-            return self.send_json(200, {'hasKey': bool(env_key()), 'endpoint': CHOSEN})
+            return self.send_json(200, {'hasKey': bool(env_key()) and not self.cross(), 'endpoint': CHOSEN})
         if u.path == '/api/nara':
             return self.relay(urllib.parse.parse_qs(u.query))
         return super().do_GET()
 
     def relay(self, q):
-        key = (q.get('serviceKey') or [''])[0].strip() or env_key()
+        key = (q.get('serviceKey') or [''])[0].strip() or ('' if self.cross() else env_key())
         if '%' in key:
             key = urllib.parse.unquote(key)
         if not key:
@@ -185,6 +207,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             msg = f'{m.group(1)} (코드 {m.group(2)})' if m else f'JSON이 아닌 응답(HTTP {code}): {text}'
             return self.send_json(502, {'error': msg})
         self.send_response(code)
+        self.cors()
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')

@@ -5618,16 +5618,18 @@ const NARA_PICK=r=>!NBOT(r)&&!ROADX(r)&&(CAND_ORG.test(String(r[1]||''))||CAND_U
 MATCH.src.n_nara=86;MATCH.src.n_g2b=86;{const DROP=new Set(["R26BK01860047", "R26BK01840016", "R26BK01839020", "R26BK01811118", "R26BK01771295", "R26BK01756398", "R26BK01751780", "R26BK01743689", "R26BK01738577", "R26BK01717858", "R26BK01653100", "R26BK01633430", "R26BK01624716", "R26BK01606960", "R26BK01599793", "R26BK01560526", "R26BK01543050", "R26BK01530416", "R26BK01539011", "R26BK01488414", "R26BK01480993", "R26BK01464474", "R26BK01455250", "R26BK01381934", "R26BK01366545", "R26BK01296838", "R25BK01254802", "R25BK01222370", "R25BK01215048"]);MATCH.rows=MATCH.rows.filter(r=>!DROP.has(r[8]||r[2]))}
 const PLANS=[["2026-12-02","가톨릭대학교 성심교정","[대학혁신지원사업] 2026학년도 가톨릭대학교 교직원 AI 역량 강화 동계 교육 운영 용역",16900000,"","나라장터","","오프라인 교육","R26DD20954690"],["2026-11-26","울산대학교 산단","[울산대학교 앵커사업단] AWS AIF-CLF 자격증 취득 교육 프로그램",44000000,"","나라장터","","오프라인 교육","R26DD20946943"],["2026-11-17","조선이공대학교 산단","[청년] 청년도약 인재양성 부트캠프 제조AI 반도체, 모빌리티 중급·고급 교육 운영 용역 업체 선정",100000000,"","나라장터","","부트캠프","R26DD20932639"],["2026-10-29","울산대학교 산단","AI Builder 경진대회 자율형 에이전트 트랙 경진대회 운영 용역",49720000,"","나라장터","","해커톤·경진","R26DD20912299"]];
 const MATCHV={at:MATCH.at,rows:MATCH.rows.concat(PLANS)};
-/* 나라장터 실시간 연동 결과(이 브라우저에만 저장): 새로 찾은 공고를 더하고, 단계가 바뀐 공고를 반영한다.
-   g2b-added = 추가 공고 행, g2b-status = {원래 번호: {no 본공고 번호, close 마감, openg 개찰, url, amt}} */
-(function(){try{
-  const add=JSON.parse(localStorage.getItem('g2b-added')||'[]'),st=JSON.parse(localStorage.getItem('g2b-status')||'{}');
-  const have=new Set(MATCHV.rows.map(r=>r[8]).filter(Boolean));
-  add.forEach(r=>{if(Array.isArray(r)&&r[8]&&!have.has(r[8])){MATCHV.rows.push(r);have.add(r[8])}});
-  MATCHV.rows=MATCHV.rows.filter(r=>{const x=st[r[8]];if(!x)return true;
-    if(x.no&&x.no!==r[8]){if(have.has(x.no))return false;have.add(x.no);r[8]=x.no}
+/* 나라장터 실시간 연동 결과 반영: 새로 찾은 공고를 더하고, 단계가 바뀐 공고(발주계획·사전규격→본공고, 마감·개찰)를 고친다.
+   add = 추가 공고 행 목록, st = {원래 번호: {no 본공고 번호, close 마감, openg 개찰, url, amt}}.
+   PC(중계 서버)에서는 브라우저 저장분을, 앱에서는 공유 DB(g2b/status, g2bAdded)를 넣어 부른다. 여러 번 불러도 결과가 같다. */
+window.__g2bApply=function(add,st){
+  st=st||{};const have=new Set(MATCHV.rows.map(r=>r[8]).filter(Boolean));
+  (add||[]).forEach(r=>{if(Array.isArray(r)&&r[8]&&!have.has(r[8])){MATCHV.rows.push(r.slice());have.add(r[8])}});
+  const keep=MATCHV.rows.filter(r=>{const x=st[r[8]];if(!x)return true;
+    if(x.no&&x.no!==r[8]){if(have.has(x.no))return false;have.add(x.no);r[8]=x.no;const y=st[x.no];if(y)Object.assign(x,{close:y.close||x.close,openg:y.openg||x.openg})}
     if(x.url)r[6]=x.url;if(x.close)r[4]=x.close;if(x.openg)r[10]=x.openg;if(!r[3]&&x.amt)r[3]=x.amt;return true});
-}catch(e){}})();
+  MATCHV.rows.splice(0,MATCHV.rows.length,...keep);
+};
+try{window.__g2bApply(JSON.parse(localStorage.getItem('g2b-added')||'[]'),JSON.parse(localStorage.getItem('g2b-status')||'{}'))}catch(e){}
 if(typeof MATCHV!=='undefined')window.__MATCHV=MATCHV;
 const CFG=window.__CFG=(()=>{let c={};try{const m=location.hash.match(/cfg=([^&]+)/);if(m)c=JSON.parse(decodeURIComponent(m[1]))}catch(e){}if(!(c&&c.t)){try{c=JSON.parse(localStorage.getItem('plan-cfg')||'{}')||{}}catch(e){c={}}}const t=+c.t,p=+c.p;return {t:t>=1e7&&t<=1e11?t:4e8,p:p>=1&&p<=500?Math.round(p):24}})();
 const TARGET=CFG.t,PROPY=CFG.p,BMAX=1e8,TODAY=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date());
@@ -5917,7 +5919,7 @@ $('m-ms').innerHTML=`<h2 class="ms-h">공고 선별 과정<small>나라봇 키�
 <li><em>4</em><span>제외 유형 적용</span><b>${MATCH.exc.length}종</b></li>
 <li class="ms-res"><em>=</em><span>최종 공고</span><b>${nB}건</b><small>나라봇 ${MATCH.src.n_nara} · 나라장터 보충 ${MATCH.src.n_g2b}</small></li>
 </ol>
-<div class="ms-row"><span class="ms-lb">공고 현황</span>${['발주계획','사전규격','본공고','마감','개찰'].map(k=>`<span class="ms-chip"><span class="pill ${stCls[k]}">${k}</span><b>${stc[k]||0}</b></span>`).join('')}</div>
+<div class="ms-row" id="m-stc"><span class="ms-lb">공고 현황</span>${['발주계획','사전규격','본공고','마감','개찰'].map(k=>`<span class="ms-chip"><span class="pill ${stCls[k]}">${k}</span><b>${stc[k]||0}</b></span>`).join('')}</div>
 <details class="ms-ex"><summary>제외된 사유 보기</summary><div class="ms-exl">${MATCH.exc.map(([k,v])=>`<span class="ms-chip"><span>${esc(k)}</span><b>${v}건</b></span>`).join('')}</div><small>공고 유형별 중복 집계</small></details>
 </div>`;
  let mpage=1,mps=10;try{const v=+localStorage.getItem('mt-ps');if([10,30,50].includes(v))mps=v}catch(e){}$('m-ps').value=String(mps);
@@ -5926,6 +5928,10 @@ $('m-ms').innerHTML=`<h2 class="ms-h">공고 선별 과정<small>나라봇 키�
   $('m-bud-v').textContent=`${bl(a)} ~ ${bl(b)}`;
   $('m-bud-f').style.left=tk(a);$('m-bud-f').style.right=`calc(10px + (100% - 20px) * ${1-b/12})`};
  const snap=()=>{let a=+bmin.value,b=+bmax.value;if(a>b){[a,b]=[b,a]}return {fr:fr.value,to:to.value,sv:src.value,q1:nm.value.trim().toLowerCase(),q2:org.value.trim().toLowerCase(),q3:no.value.trim().toUpperCase(),a,b}};
+ /* 실시간 연동 결과가 들어오면 공고 현황 칩과 표를 다시 그린다(페이지 새로고침 없이) */
+ window.__mRefresh=()=>{const c={};MATCHV.rows.forEach(r=>{const k=stOf(r);c[k]=(c[k]||0)+1});const e=$('m-stc');
+  if(e)e.innerHTML='<span class="ms-lb">공고 현황</span>'+['발주계획','사전규격','본공고','마감','개찰'].map(k=>`<span class="ms-chip"><span class="pill ${stCls[k]}">${k}</span><b>${c[k]||0}</b></span>`).join('');
+  try{draw()}catch(_){}};
  let Q=snap();const mgo=$('m-go');
  const pend=()=>{paintSlider();mgo.classList.toggle('pend',JSON.stringify(snap())!==JSON.stringify(Q))};
  const draw=()=>{
@@ -6374,6 +6380,8 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     w.style.cssText='position:fixed;top:10px;right:14px;z-index:60;font:12px/1.4 system-ui,sans-serif;text-align:right';
     w.innerHTML='<button type="button" id="g2b-btn" class="g2b-pill"><svg class="g2b-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L21 15"/><path d="M21 20v-5h-5"/></svg><span>나라장터 실시간 연동</span><i class="g2b-dot" aria-hidden="true"></i></button>'+
       '<div id="g2b-st" style="margin-top:4px;color:#666"></div>'+'<a href="#" id="g2b-rekey" style="font-size:11px;color:#666">인증키 다시 입력</a>'+
+      '<a href="#" id="g2b-exp" hidden style="font-size:11px;color:#666;margin-left:8px">앱용 파일 저장</a>'+
+      '<a href="#" id="g2b-imp" hidden style="font-size:11px;color:#666;margin-left:8px">PC 결과 올리기</a><input type="file" id="g2b-file" accept=".json,application/json" hidden>'+
       '<div id="g2b-keybox" hidden style="margin-top:6px;padding:8px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#111;text-align:left;width:260px">'+
       '<div style="margin-bottom:4px">공공데이터포털 인증키 (이 브라우저에만 저장)</div>'+
       '<input id="g2b-key" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:4px">'+
@@ -6384,6 +6392,11 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     var st=document.getElementById('g2b-st');
     try{var l=localStorage.getItem(LAST),mg=sessionStorage.getItem('g2b-msg');if(mg){st.textContent=mg;sessionStorage.removeItem('g2b-msg')}else if(l)st.textContent='마지막 불러온 시각 '+l}catch(e){}
     document.getElementById('g2b-btn').onclick=function(){run()};
+    if(LOCAL)document.getElementById('g2b-exp').hidden=false;
+    document.getElementById('g2b-exp').onclick=function(e){e.preventDefault();exportFile()};
+    document.getElementById('g2b-imp').onclick=function(e){e.preventDefault();document.getElementById('g2b-file').click()};
+    document.getElementById('g2b-file').onchange=function(){var f=this.files&&this.files[0];this.value='';if(f)importFile(f)};
+    dbInit();
     document.getElementById('g2b-rekey').onclick=function(e){e.preventDefault();var b=document.getElementById('g2b-keybox');b.hidden=!b.hidden;if(!b.hidden)document.getElementById('g2b-key').focus()};
     document.getElementById('g2b-save').onclick=function(){
       var v=document.getElementById('g2b-key').value.trim();if(!v)return;
@@ -6394,7 +6407,60 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
   function say(t){var s=document.getElementById('g2b-st');if(s)s.textContent=t}
   /* 중계 서버(scripts/serve_dashboard.py)로 열었을 때는 같은 PC의 /api/nara를 거쳐 호출한다.
      공공데이터포털은 웹페이지에서 직접 오는 호출을 막기 때문(CORS). */
-  var RELAY=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'/api/nara':null;
+  var LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var RELAY=LOCAL?'/api/nara':'http://localhost:8765/api/nara';
+  /* ── 공유 DB(앱): 연동 결과를 조직이 함께 보게 저장한다. g2b/status = 단계 갱신, g2bAdded/<공고번호> = 추가 공고 ── */
+  var DB=null,dbRows=[],dbSt={};
+  function applyShared(){if(window.__g2bApply){window.__g2bApply(dbRows,dbSt);if(window.__mRefresh)window.__mRefresh()}}
+  async function dbInit(){
+    if(LOCAL||!window.claude||!window.claude.use)return;
+    try{DB=await window.claude.use('db')}catch(e){DB=null}
+    if(!DB)return;
+    var w=null;try{var u=await window.claude.use('user');w=u&&u.can?await u.can('data.write'):null}catch(e){}
+    if(w!==false)document.getElementById('g2b-imp').hidden=false;
+    DB.doc('g2b/status').onSnapshot(function(d){var x=d.exists?d.data():null;dbSt=clean((x&&x.map)||{});
+      if(x&&x.at)say('공유된 연동 결과 · '+String(x.at).slice(0,16)+' 기준');applyShared()},function(){});
+    DB.collection('g2bAdded').limit(1000).onSnapshot(function(q){dbRows=q.docs.map(function(d){var x=d.data();return x&&cleanRow(x.r)}).filter(Boolean);applyShared()},function(){});
+  }
+  /* 파일·공유 DB에서 온 값은 믿지 않는다: 모양을 확인하고 링크는 https만 */
+  var NO=/^R\d\d[A-Z]{2}\d{6,12}(-\d+)?$/;
+  function str(v,n){return v==null?'':String(v).slice(0,n||300)}
+  function cleanRow(r){
+    if(!Array.isArray(r)||!NO.test(str(r[8])))return null;
+    var o=[str(r[0],10),str(r[1],120),str(r[2],300),+r[3]>0?Math.round(+r[3]):null,str(r[4],16),'나라장터',/^https:\/\//.test(str(r[6],400))?str(r[6],400):'',str(r[7],20)||'오프라인 교육',str(r[8],20),str(r[9],40),str(r[10],16)];
+    return /^\d{4}-\d\d-\d\d$/.test(o[0])?o:null;
+  }
+  function clean(m){var o={};Object.keys(m||{}).slice(0,3000).forEach(function(k){var x=m[k];if(!NO.test(k)||!x||typeof x!=='object')return;
+    o[k]={no:NO.test(str(x.no))?str(x.no):'',close:str(x.close,16),openg:str(x.openg,16),url:/^https:\/\//.test(str(x.url,400))?str(x.url,400):'',amt:+x.amt>0?Math.round(+x.amt):null}});return o}
+  async function dbSave(rows,status,at){
+    if(!DB)return false;
+    var cur={};try{var d=await DB.doc('g2b/status').get();cur=clean((d.exists&&d.data().map)||{})}catch(e){}
+    Object.keys(status).forEach(function(k){cur[k]=status[k]});
+    await DB.doc('g2b/status').set({map:cur,at:at});
+    for(var i=0;i<rows.length;i++)await DB.doc('g2bAdded/'+rows[i][8]).set({r:rows[i],at:at});
+    return true;
+  }
+  /* PC 화면: 앱에 올릴 파일로 저장 */
+  function exportFile(){
+    var add=[],st={};try{add=JSON.parse(localStorage.getItem('g2b-added')||'[]');st=JSON.parse(localStorage.getItem('g2b-status')||'{}')}catch(e){}
+    if(!add.length&&!Object.keys(st).length){say('저장할 연동 결과가 없습니다. 먼저 "나라장터 실시간 연동"을 눌러 주세요');return}
+    var at='';try{at=localStorage.getItem(LAST)||''}catch(e){}
+    var b=new Blob([JSON.stringify({kind:'g2b-result',v:1,at:at,added:add,status:st})],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='g2b-result-'+(at.slice(0,10)||'latest')+'.json';document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+    say('파일을 저장했습니다. 앱 대시보드에서 "PC 결과 올리기"로 올려 주세요');
+  }
+  /* 앱: PC에서 저장한 파일을 공유 DB에 올리기 */
+  async function importFile(f){
+    try{
+      if(f.size>5e6)throw new Error('파일이 너무 큽니다');
+      var j=JSON.parse(await f.text());if(!j||j.kind!=='g2b-result')throw new Error('나라장터 연동 결과 파일이 아닙니다');
+      var rows=(j.added||[]).map(cleanRow).filter(Boolean),st=clean(j.status),at=str(j.at,16)||'';
+      say('올리는 중… 공고 '+rows.length+'건 · 현황 '+Object.keys(st).length+'건');
+      if(!await dbSave(rows,st,at))throw new Error('공유 저장소를 쓸 수 없습니다');
+      say('올렸습니다 · '+at+' 기준 · 공고 '+rows.length+'건 · 현황 '+Object.keys(st).length+'건 (조직 전체에 반영)');
+    }catch(e){say('올리기 실패: '+(e&&e.message?e.message:e))}
+  }
   var CODE={'1':'API 내부 오류','10':'요청 형식 오류','12':'서비스가 없거나 폐기됨','20':'인증키가 없음','22':'하루 호출 한도 초과','30':'등록되지 않은 인증키(활용신청·승인 확인, Decoding 키 사용)','31':'인증키 사용 기간 만료','32':'등록되지 않은 IP'};
   function apiErr(j){
     if(j&&j.error)return j.error;
@@ -6423,7 +6489,7 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
   async function run(){
     var key='';try{key=localStorage.getItem(KEY)||''}catch(e){}
     var relayKey=false;
-    if(RELAY){try{var s=await (await fetch(RELAY+'/status')).json();relayKey=!!s.hasKey}catch(e){}}
+    if(LOCAL){try{var s=await (await fetch(RELAY+'/status')).json();relayKey=!!s.hasKey}catch(e){}}
     if(!key&&!relayKey){document.getElementById('g2b-keybox').hidden=false;say('인증키를 입력해 주세요');return}
     var MV=window.__MATCHV;if(!MV||!MV.rows){say('이 화면에서는 불러오기를 쓸 수 없습니다');return}
     var btn=document.getElementById('g2b-btn');btn.disabled=true;say('불러오는 중…');
@@ -6432,7 +6498,6 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     async function one(svc,q,page,rows,srch){
       if(++calls>200){capped=true;return null}
       var qs='svc='+svc+(srch?'&op=srch':'')+'&pageNo='+page+'&numOfRows='+rows+'&type=json&'+q;
-      if(!RELAY)throw new Error('브라우저가 공공데이터포털 직접 호출을 막습니다. 바탕화면 "입찰 대시보드" 아이콘(중계 서버)으로 열어 주세요');
       var r=await fetch(RELAY+'?'+qs+(key?'&serviceKey='+encodeURIComponent(key):''));var j=null;try{j=await r.json()}catch(_){}
       var er=apiErr(j);if(er){var e=new Error(er);e.auth=/코드 (20|30|31|32)\b/.test(er);throw e}
       if(!r.ok||!j)throw new Error('HTTP '+r.status);
@@ -6471,7 +6536,8 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     var have=new Set(MV.rows.map(function(r){return r[8]}).filter(Boolean)),added=[],status={},changed=0,fail=0;
     try{added=JSON.parse(localStorage.getItem('g2b-added')||'[]')}catch(e){}
     try{status=JSON.parse(localStorage.getItem('g2b-status')||'{}')}catch(e){}
-    function addRow(r){if(!r[8]||have.has(r[8]))return 0;MV.rows.push(r);added.push(r);have.add(r[8]);return 1}
+    var fresh=[];
+    function addRow(r){if(!r[8]||have.has(r[8]))return 0;MV.rows.push(r);added.push(r);fresh.push(r);have.add(r[8]);return 1}
     var nNew=0,bids=[];
     try{
       /* 1) 본공고: 최근 14일 */
@@ -6532,15 +6598,19 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     }catch(e){
       btn.disabled=false;
       var m=e&&e.message?e.message:String(e);
-      if(RELAY&&/fetch|network|load/i.test(m))m='중계 서버가 꺼져 있습니다. 바탕화면 "입찰 대시보드" 아이콘(또는 python scripts\\serve_dashboard.py)으로 다시 연 뒤 눌러 주세요';
+      if(/fetch|network|load/i.test(m))m=LOCAL?'중계 서버가 꺼져 있습니다. 바탕화면 "입찰 대시보드" 아이콘(또는 python scripts\\serve_dashboard.py)으로 다시 연 뒤 눌러 주세요'
+        :'이 PC의 중계 서버에 닿지 못했습니다. 바탕화면 "입찰 대시보드"를 켠 뒤 다시 눌러 주세요. 그래도 안 되면 PC 화면에서 연동 → "앱용 파일 저장" → 여기서 "PC 결과 올리기"';
       say('불러오기 실패: '+m);return;
     }
     var ts=iso(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
     var msg='마지막 불러온 시각 '+ts+' · 새 공고 '+nNew+'건 · 현황 갱신 '+changed+'건'+(fail?' (확인 못 한 '+fail+'건)':'')+
       (skip.spec||skip.plan?' · '+[skip.plan?'발주계획':'',skip.spec?'사전규격':''].filter(Boolean).join('·')+'은 공공데이터포털 활용신청 후 함께 받아집니다':'')+
       (capped?' · 호출 200회에 닿아 일부만 확인':'');
-    try{localStorage.setItem('g2b-added',JSON.stringify(added.slice(-800)));localStorage.setItem('g2b-status',JSON.stringify(status));localStorage.setItem(LAST,ts);sessionStorage.setItem('g2b-msg',msg)}catch(e){}
-    location.reload();  /* 표·단계 집계를 새 결과로 다시 그림 */
+    try{localStorage.setItem('g2b-added',JSON.stringify(added.slice(-800)));localStorage.setItem('g2b-status',JSON.stringify(status));localStorage.setItem(LAST,ts)}catch(e){}
+    window.__g2bApply([],status);if(window.__mRefresh)window.__mRefresh();
+    var shared=false;
+    if(DB){try{shared=await dbSave(fresh.map(cleanRow).filter(Boolean),clean(status),ts)}catch(e){msg+=' · 공유 저장 실패: '+(e&&e.message?e.message:e)}}
+    btn.disabled=false;say(msg+(shared?' · 조직 전체에 반영':LOCAL?' · 앱에 보이려면 "앱용 파일 저장"':''));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk();
 })();
