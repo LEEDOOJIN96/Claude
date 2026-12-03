@@ -32,6 +32,17 @@ dashboard/
 - 각 CSS 파일 안에서 미디어쿼리(모바일 640px 등)는 한곳에 모여 있습니다.
 - "나라장터 실시간 연동" 버튼은 공공데이터포털 입찰공고정보서비스(용역)를 브라우저에서 직접 호출합니다. 인증키는 각자 브라우저(localStorage)에만 저장됩니다.
 
+## 나라장터 공고 수집
+
+`scripts/collect_nara.py`가 공공데이터포털 '조달청_나라장터 입찰공고정보서비스'(용역)에서 기간별 공고를 받아
+대시보드 "나라장터 실시간 연동"과 같은 기준(대학·산단 기관, 교육·AI·해커톤·캠프 사업명, 콘텐츠·이러닝·장비 등 제외)으로
+추린 뒤 `dashboard/data/nara.js`(`const NARA`)로 저장합니다. 표준 라이브러리만 씁니다.
+
+```bash
+export DATA_GO_KR_KEY='일반 인증키(Decoding)'
+python3 scripts/collect_nara.py --from 2026-01-01 --to 2026-06-30
+```
+
 ## 정리 이력
 
 - 글꼴: index.html 안의 base64 글꼴(약 15만 자)을 `fonts/`로 분리
