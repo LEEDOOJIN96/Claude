@@ -1,0 +1,228 @@
+/* 공고 매칭 탭 (#t-nara, 선별 과정 ms-*) */
+
+#t-nara .rng-w {
+  cursor: pointer;
+}
+
+#t-nara .rng-t {
+  top: 10px;
+  height: 8px;
+}
+
+/* 공고 매칭 요약 */
+/* 공고 매칭 단계 카드: 한 줄 병렬, 여백 축소, 연번 제거 */
+/* 선별 과정 카드: 패딩·마진 통일, 숫자 우측 배치 */
+.ms {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--text-2);
+  width: 100%;
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.ms-flow {
+  list-style: none;
+  margin: 0;
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit,minmax(150px,1fr));
+  display: flex !important;
+  flex-wrap: nowrap;
+  flex-direction: row;
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: thin;
+}
+
+/* 선별 과정 카드: 블록 기준 세로 중앙, 숫자 폰트 확대, 공고 현황 높이 축소 */
+.ms-flow li {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  align-content: center;
+  min-height: 64px;
+  min-width: 0;
+  gap: 1px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  flex: 1 0 150px;
+}
+
+.ms-flow li em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  display: none;
+}
+
+.ms-flow li b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  font-size: 15px;
+  grid-column: 2;
+  text-align: right;
+}
+
+.ms-flow li small {
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: left;
+  grid-column: 1/-1;
+}
+
+.ms-flow li.ms-res {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ms-flow li.ms-res b {
+  color: var(--accent);
+}
+
+.ms-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-lb {
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 2px;
+}
+
+.ms-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.ms-chip b {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.ms-ex summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.ms-exl {
+  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.ms-ex small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ms-flow li span {
+  font-size: 13.5px;
+  line-height: 1.4;
+  grid-column: 1;
+}
+
+.ms,
+.ms-chip,
+.ms-ex summary {
+  font-size: 13.5px;
+}
+
+.ms-flow li small,
+.ms-ex small {
+  font-size: 12.5px;
+}
+
+.ms-row:not(.ms-meta) .ms-chip {
+  padding: 3px 10px;
+}
+
+.ms-row:not(.ms-meta) .ms-chip .pill {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+/* 공고 매칭 요약: 전체 폭을 채워 균등 배치(반응형) */
+#m-ms {
+  margin-bottom: 16px;
+}
+
+.ms-h small {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+#m-ms .ms {
+  margin-top: 8px;
+}
+
+.ms-flow li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -22px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.ms-exl .ms-chip {
+  justify-content: space-between;
+}
+
+.ms-chip {
+  font-size: 12.5px;
+}
+
+.ms-chip .pill {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .ms-flow {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+}
+
+.ms-flow {
+  gap: 8px 26px;
+}
+
+@media (max-width: 640px) {
+  .ms-flow li:not(:last-child)::after {
+    content: "→";
+    left: auto;
+    right: -22px;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}

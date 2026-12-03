@@ -1,0 +1,133 @@
+/* 기본 요소: 박스 모델·본문 글꼴·표·입력 요소 공통 */
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 500 15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  letter-spacing: -.01em;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-x: clip;
+}
+
+button,
+select {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+b,
+strong,
+th {
+  font-weight: 700;
+}
+
+tfoot td {
+  font-weight: 700;
+  border-top: 1px solid var(--line);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 12px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+tbody tr:last-child>td {
+  border-bottom: 0;
+}
+
+svg text {
+  font: 600 12px "Pretendard Variable",sans-serif;
+  fill: var(--muted);
+}
+
+select {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%238b95a1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 36px 10px 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  min-height: 42px;
+}
+
+th[data-sk] {
+  padding: 0;
+}
+
+th[aria-sort=ascending],
+th[aria-sort=descending] {
+  color: var(--accent-text);
+}
+
+/* 모바일·태블릿: 화면 폭에 맞춰 줄바꿈·팝업·버튼 정리 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 150px;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
+select,
+input:not([type=checkbox]):not([type=radio]):not([type=range]),
+textarea {
+  max-width: 100%;
+}
+
+img,
+svg,
+canvas,
+video {
+  max-width: 100%;
+}
+
+/* 표 정렬 표준: 모든 셀·헤더 세로 중앙, 체크박스·No·공고일·공고 현황 등 짧은 값은 가로 중앙, 컬럼명은 좌측 유지 */
+table th,
+table td {
+  vertical-align: middle;
+}
+
+table th {
+  text-align: left;
+}
+
+th[data-sk="st"] {
+  min-width: 112px !important;
+  width: 112px;
+}
+
+table [data-nar] {
+  text-align: center !important;
+}

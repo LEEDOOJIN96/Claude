@@ -1,0 +1,6 @@
+/* 연속사업 타깃 탭 (#t-targets) */
+
+#t-targets .tr .w.ct {
+  background: rgba(160,160,170,.22);
+  border: 1.5px solid var(--muted);
+}

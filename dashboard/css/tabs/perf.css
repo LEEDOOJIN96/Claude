@@ -1,0 +1,9 @@
+/* 수행실적 탭 (#t-perf) */
+
+#t-perf .elp,
+#pmatch .elp {
+  margin-left: 6px;
+  font-size: 11px;
+  padding: 1px 7px;
+  vertical-align: 1px;
+}

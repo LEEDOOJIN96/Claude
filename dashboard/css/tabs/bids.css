@@ -1,0 +1,6 @@
+/* 참여 공고 탭 (#t-bids) */
+
+#bids tr.hl>td {
+  background: rgba(90,156,248,.16) !important;
+  transition: background .4s;
+}

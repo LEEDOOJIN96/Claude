@@ -1,0 +1,287 @@
+/* 운영 지침 탭 (#t-todo) */
+
+#t-todo .gd-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: baseline;
+}
+
+#t-todo .gd-top h2 {
+  margin: 0;
+  line-height: 1.35;
+  color: var(--gdt);
+}
+
+#t-todo .gd-note {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: none !important;
+  width: 100%;
+}
+
+#t-todo .gd-g {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+#t-todo .gd-g .card {
+  margin: 0;
+}
+
+#t-todo .card>h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+
+#t-todo .gd-n {
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex: none;
+  line-height: 1;
+  font-size: 16px;
+  font-weight: 800;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+#t-todo dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(84px,max-content) 1fr;
+  font-size: 14px;
+  line-height: 1.55;
+  gap: 10px 16px;
+}
+
+#t-todo dt {
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+#t-todo dd {
+  margin: 0;
+}
+
+/* 번호 아이콘과 하부 텍스트의 좌측 선 맞추기: 목록 들여쓰기를 없앤다 */
+#t-todo ul.gd-l {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  padding-left: 0;
+  list-style: none;
+}
+
+#t-todo ul.gd-l li {
+  margin: 5px 0;
+  position: relative;
+  padding-left: 14px;
+}
+
+#t-todo .gd-st {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+#t-todo .gd-st b {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+}
+
+#t-todo .gd-st i {
+  font-style: normal;
+  color: var(--muted);
+}
+
+#t-todo code {
+  font-family: SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  font-size: 85%;
+  color: #eb5757;
+  background: rgba(135,131,120,.15);
+  padding: .2em .4em;
+  border-radius: 4px;
+  line-height: inherit;
+  word-break: break-all;
+}
+
+/* 글꼴 평탄화: 본문 14px/1.6 한 종류, 카드 제목 16px, 페이지 제목 18px, 강조 700 통일 */
+#t-todo .card,
+#t-todo dl,
+#t-todo dt,
+#t-todo dd,
+#t-todo ul.gd-l,
+#t-todo ul.gd-l li,
+#t-todo .gd-note,
+#t-todo .gd-top .muted,
+#t-todo .gd-st,
+#t-todo .gd-st b {
+  font-size: 14.5px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+#t-todo dt,
+#t-todo b,
+#t-todo .gd-st b {
+  font-weight: 700;
+}
+
+#t-todo dd,
+#t-todo ul.gd-l li {
+  color: var(--text);
+}
+
+#t-todo .gd-note,
+#t-todo .gd-top .muted {
+  color: var(--text-2);
+}
+
+#t-todo .gd-g .card>h2 {
+  line-height: 1.35;
+  font-weight: 700;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 텍스트 평탄화: 문장 안 강조·색 혼재를 줄여 한 톤으로, 글꼴 종류 통일(코드 제외) */
+#t-todo,
+#t-todo .card,
+#t-todo .card *:not(code) {
+  font-family: inherit;
+}
+
+#t-todo dd b,
+#t-todo ul.gd-l li b {
+  font-weight: 600;
+  color: inherit;
+}
+
+/* 운영 지침 안내 블록: 푸른 배경 + 대비 있는 글자색 */
+#t-todo .card:has(.gd-top),
+#t-todo .gd-top.card {
+  --gdb: #e4ecff;
+  --gdt: #10286e;
+  --gdt2: #1d3a8f;
+  border-color: #bcd0ff;
+  background: var(--surface) !important;
+  border: 2px solid var(--accent) !important;
+}
+
+#t-todo .gd-top .gd-note,
+#t-todo .gd-top .muted,
+#t-todo .gd-top p {
+  color: var(--gdt2);
+}
+
+#t-todo .gd-top b,
+#t-todo .gd-top code {
+  color: var(--gdt);
+}
+
+/* 안내 문구 글자 크기 통일: 강조·코드·줄 안 요소를 모두 본문과 같은 크기·줄높이로 */
+#t-todo .gd-note,
+#t-todo .gd-note * {
+  font-size: 15px !important;
+  line-height: 1.7 !important;
+}
+
+#t-todo .gd-note code {
+  font-size: 15px !important;
+  font-family: inherit !important;
+  padding: .1em .35em;
+  font-weight: 600;
+}
+
+#t-todo .gd-note b {
+  font-weight: 700;
+}
+
+/* 네 카드 본문 글자 크기 통일: 항목명·내용·목록·칩·강조·코드 모두 15px */
+#t-todo .gd-g .card :where(dl,dt,dd,ul,li,p,span,b,i,em,strong,small,code,div) {
+  font-size: 15px !important;
+  line-height: 1.65 !important;
+}
+
+#t-todo .gd-g .card code {
+  font-family: inherit !important;
+  padding: .1em .35em;
+}
+
+#t-todo .gd-g .card .gd-st b {
+  padding: 3px 10px;
+}
+
+/* 번호 아이콘·카드 제목 키움 */
+#t-todo .gd-top h2 {
+  font-size: 21px;
+}
+
+#t-todo ul.gd-l li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .72em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+#t-todo .gd-bad {
+  color: var(--danger,#c0392b);
+}
+
+@media (max-width: 760px) {
+  #t-todo .gd-g {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  #t-todo dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  #t-todo dt {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #t-todo .card:has(.gd-top),
+  :root:not([data-theme="light"]) #t-todo .gd-top.card {
+    --gdb: #16294f;
+    --gdt: #ffe08a;
+    --gdt2: #d6e2ff;
+    border-color: #2f4f96;
+  }
+}
+
+:root[data-theme="dark"] #t-todo .card:has(.gd-top),
+:root[data-theme="dark"] #t-todo .gd-top.card {
+  --gdb: #16294f;
+  --gdt: #ffe08a;
+  --gdt2: #d6e2ff;
+  border-color: #2f4f96;
+}
