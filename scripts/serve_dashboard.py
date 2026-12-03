@@ -14,18 +14,29 @@
 import argparse, http.server, json, os, re, socket, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dashboard'))
-BASE = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService'
-# 응답이 비거나 형식이 다르면 다음 주소를 차례로 시도하고, 처음 결과가 나온 주소를 계속 씁니다.
-ENDPOINTS = ([os.environ['NARA_ENDPOINT']] if os.environ.get('NARA_ENDPOINT') else []) + [
-    BASE + '02/getBidPblancListInfoServc02', BASE + '/getBidPblancListInfoServc']
-ENDPOINT = ENDPOINTS[0]
-ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo',
-           'bidNtceNm', 'ntceInsttNm', 'dminsttNm'}
+API = 'https://apis.data.go.kr/1230000/'
+# 서비스별 후보 주소. 인증키가 통하는 주소를 골라 기억하고 계속 씁니다(활용신청한 버전이 사람마다 다를 수 있음).
+#   bid  = 입찰공고정보서비스(용역)   spec = 사전규격정보서비스(용역)   plan = 발주계획현황서비스(용역)
+ENDPOINTS = {
+    'bid': ([os.environ['NARA_ENDPOINT']] if os.environ.get('NARA_ENDPOINT') else []) + [
+        API + 'ad/BidPublicInfoService02/getBidPblancListInfoServc02', API + 'ad/BidPublicInfoService/getBidPblancListInfoServc'],
+    'spec': [API + 'ao/HrcspSsstndrdInfoService/getPublicPrcureThngInfoServc',
+             API + 'ao/HrcspSsstndrdInfoService02/getPublicPrcureThngInfoServc02'],
+    'plan': [API + 'ao/OrderPlanSttusService/getOrderPlanSttusListServc',
+             API + 'ao/OrderPlanSttusService02/getOrderPlanSttusListServc02'],
+}
+CHOSEN = {k: v[0] for k, v in ENDPOINTS.items()}
+ENDPOINT = CHOSEN['bid']
+ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type',
+           'bidNtceNo', 'bidNtceNm', 'ntceInsttNm', 'dminsttNm',                 # 입찰공고
+           'bfSpecRgstNo', 'prdctClsfcNoNm', 'rlDminsttNm', 'orderInsttNm',      # 사전규격
+           'orderBgnYm', 'orderEndYm', 'bizNm', 'orderPlanUntyNo'}              # 발주계획
+WORD_KEYS = ('bidNtceNm', 'prdctClsfcNoNm', 'bizNm', 'bidNtceNo', 'bfSpecRgstNo', 'orderPlanUntyNo')
 
 
 def srch(ep):
-    """목록 조회 주소 → '나라장터 검색조건' 조회 주소(공고명·기관명으로 걸러서 받음)."""
-    return re.sub(r'(getBidPblancListInfoServc)(\d*)$', r'\1PPSSrch\2', ep)
+    """목록 조회 주소 → '나라장터 검색조건'(PPSSrch) 조회 주소(이름·기관으로 걸러서 받음)."""
+    return re.sub(r'(Servc)(\d*)$', r'\1PPSSrch\2', ep)
 
 
 def env_key():
@@ -131,7 +142,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         if u.path == '/api/nara/status':
-            return self.send_json(200, {'hasKey': bool(env_key()), 'endpoint': ENDPOINT})
+            return self.send_json(200, {'hasKey': bool(env_key()), 'endpoint': CHOSEN})
         if u.path == '/api/nara':
             return self.relay(urllib.parse.parse_qs(u.query))
         return super().do_GET()
@@ -144,14 +155,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(400, {'error': '인증키가 없습니다. 화면에서 입력하거나 DATA_GO_KR_KEY를 설정하세요.'})
         params = {k: v[0] for k, v in q.items() if k in ALLOWED}
         params.setdefault('type', 'json')
-        global ENDPOINT
-        order = [ENDPOINT] + [e for e in ENDPOINTS if e != ENDPOINT]
-        use_srch = (q.get('op') or [''])[0] == 'srch'  # 대시보드 버튼은 공고명 검색으로 범위를 좁혀 받음
+        svc = (q.get('svc') or ['bid'])[0]
+        if svc not in ENDPOINTS:
+            return self.send_json(400, {'error': f'알 수 없는 서비스: {svc}'})
+        order = [CHOSEN[svc]] + [e for e in ENDPOINTS[svc] if e != CHOSEN[svc]]
+        use_srch = (q.get('op') or [''])[0] == 'srch'  # 대시보드 버튼은 이름 검색으로 범위를 좁혀 받음
         best = None  # (점수, 주소, 코드, 본문): 결과 있음 3 > 인증키는 통과 2 > 그 밖 1
         for ep in order:
             url_ep = srch(ep) if use_srch else ep
             code, body, info = fetch(url_ep, key, params)
-            word = f" [{params['bidNtceNm']}]" if params.get('bidNtceNm') else ''
+            word = ''.join(f' [{params[k]}]' for k in WORD_KEYS if params.get(k))
             log(f'  ↳ {url_ep.rsplit("/", 1)[-1]}{word}: {info}')
             score = 3 if code == 200 and has_rows(body) else 1 if key_error(body) or code >= 400 else 2
             if best is None or score > best[0]:
@@ -159,7 +172,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if score >= 2:  # 인증키가 통한 주소면 0건이어도 그대로 씀
                 break
         if best[0] >= 2:
-            ENDPOINT = best[1]
+            CHOSEN[svc] = best[1]
         result = best[2:]
         self.pass_through(*result)
 
@@ -206,6 +219,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
     url = f'http://localhost:{port}/'
     print(f'대시보드: {url}   (끝내려면 이 창에서 Ctrl+C)')
+    print('조회 주소: 입찰공고·사전규격·발주계획(용역) — 인증키가 통하는 주소를 자동으로 고릅니다')
     print('인증키: ' + ('환경 변수 DATA_GO_KR_KEY 사용' if env_key() else '화면의 "인증키 다시 입력"에 넣어 주세요'))
     if not a.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
