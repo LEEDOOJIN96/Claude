@@ -7,5 +7,6 @@
 
 - 보기용 `dashboard/index.html`은 자동 생성 파일입니다. 편집은 `dashboard/src/`에서 하고 `python3 scripts/build_dashboard.py`로 다시 만듭니다.
 - 나라장터 공고 수집: `DATA_GO_KR_KEY` 환경 변수(공공데이터포털 일반 인증키 Decoding)를 두고 `python3 scripts/collect_nara.py --from YYYY-MM-DD --to YYYY-MM-DD`를 실행합니다. 결과는 `dashboard/src/data/nara.js`입니다.
-- "나라장터 실시간 연동" 버튼은 공공데이터포털 CORS 정책 때문에 파일로 직접 열면 실패합니다. `scripts/serve_dashboard.py`(윈도: `대시보드 실행.bat`)로 열면 /api/nara 중계를 거쳐 동작합니다.
+- "나라장터 실시간 연동" 버튼은 공공데이터포털 CORS 정책 때문에 파일로 직접 열면 실패합니다. `scripts/serve_dashboard.py`(윈도: `대시보드 실행.bat`)로 열면 /api/nara 중계를 거쳐 동작합니다. 윈도에서는 `scripts/setup_windows.py`로 바탕화면 아이콘·자동 실행을 만들 수 있습니다.
+- 사용자 키는 `…BidPublicInfoService02/getBidPblancListInfoServc02`에서만 통하고(다른 주소는 코드 30), 14일·200건 조회는 코드 07(입력범위값 초과)로 거절돼 건수·기간을 나눠 받습니다.
 - 해외 클라우드 세션에서는 apis.data.go.kr 연결이 자주 끊깁니다. 실제 호출 시험은 사용자 PC에서 합니다.

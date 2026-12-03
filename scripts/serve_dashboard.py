@@ -11,13 +11,13 @@
     2) 환경 변수 DATA_GO_KR_KEY 에 넣고 실행 → 화면에서 따로 입력할 필요 없음
 - 이 PC(127.0.0.1)에서만 접속할 수 있고, 로그에 인증키를 남기지 않습니다. 표준 라이브러리만 씁니다.
 """
-import argparse, http.server, json, os, re, socket, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import argparse, http.server, json, os, re, socket, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dashboard'))
 BASE = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService'
 # 응답이 비거나 형식이 다르면 다음 주소를 차례로 시도하고, 처음 결과가 나온 주소를 계속 씁니다.
 ENDPOINTS = ([os.environ['NARA_ENDPOINT']] if os.environ.get('NARA_ENDPOINT') else []) + [
-    BASE + '/getBidPblancListInfoServc', BASE + '02/getBidPblancListInfoServc02']
+    BASE + '02/getBidPblancListInfoServc02', BASE + '/getBidPblancListInfoServc']
 ENDPOINT = ENDPOINTS[0]
 ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo'}
 
@@ -25,6 +25,22 @@ ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type'
 def env_key():
     k = os.environ.get('DATA_GO_KR_KEY', '').strip()
     return urllib.parse.unquote(k) if '%' in k else k
+
+
+# 바탕화면 아이콘(pythonw, 창 없음)으로 실행하면 출력 창이 없으므로 기록을 임시 폴더의 파일로 보냅니다.
+if sys.stderr is None or sys.stdout is None:
+    _f = open(os.path.join(tempfile.gettempdir(), 'dashboard_server.log'), 'a', encoding='utf-8')
+    sys.stderr = sys.stderr or _f
+    sys.stdout = sys.stdout or _f
+
+
+def already_running(port):
+    """이 PC에서 대시보드 서버가 이미 켜져 있는지(/api/nara/status 응답으로 확인)."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/nara/status', timeout=2) as r:
+            return 'hasKey' in json.loads(r.read().decode('utf-8'))
+    except Exception:
+        return False
 
 
 def log(msg):
@@ -172,6 +188,11 @@ def main():
     a = ap.parse_args()
     if not os.path.exists(os.path.join(ROOT, 'index.html')):
         sys.exit('dashboard/index.html이 없습니다. 먼저 python scripts/build_dashboard.py 를 실행하세요.')
+    if already_running(a.port):  # 이미 켜져 있으면 새로 띄우지 않고 브라우저만 엽니다
+        print(f'이미 실행 중입니다: http://localhost:{a.port}/')
+        if not a.no_browser:
+            webbrowser.open(f'http://localhost:{a.port}/')
+        return
     port = free_port(a.port)
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
     url = f'http://localhost:{port}/'
