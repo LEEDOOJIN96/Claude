@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""나라장터 입찰공고(용역) 수집기 — 대시보드 data/nara.js 생성
+"""나라장터 입찰공고(용역) 수집기 — 대시보드 dashboard/src/data/nara.js 생성
 
 공공데이터포털 '조달청_나라장터 입찰공고정보서비스'의 용역 공고 목록을 기간별로 받아,
 대시보드 "나라장터 실시간 연동" 버튼과 같은 기준으로 대학 교육·해커톤·캠프 공고만 추립니다.
-결과는 MATCH/ROAD와 같은 9칸 행 형식으로 dashboard/data/nara.js에 저장합니다.
+결과는 MATCH/ROAD와 같은 9칸 행 형식으로 dashboard/src/data/nara.js에 저장합니다.
 
   행 = [공고일, 수요기관, 공고명, 추정가격, 마감일시, 출처, 공고 링크, 유형, 공고번호]
 
@@ -115,7 +115,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--from', dest='start', required=True, help='공고 게시 시작일 YYYY-MM-DD')
     ap.add_argument('--to', dest='end', required=True, help='공고 게시 종료일 YYYY-MM-DD')
-    ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'dashboard', 'data', 'nara.js'))
+    ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'dashboard', 'src', 'data', 'nara.js'))
     ap.add_argument('--days', type=int, default=7, help='한 번에 조회할 기간(일). 기본 7일')
     ap.add_argument('--rows', type=int, default=999, help='페이지당 건수')
     a = ap.parse_args()
