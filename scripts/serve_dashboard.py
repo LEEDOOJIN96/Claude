@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""대시보드 실행 + 나라장터 API 중계 서버 (내 PC에서 실행)
+
+  python scripts/serve_dashboard.py          → 브라우저에서 http://localhost:8765 가 열립니다
+
+- 대시보드(dashboard/index.html)를 보여 주고, "나라장터 실시간 연동" 버튼의 요청을
+  /api/nara 로 받아 공공데이터포털(apis.data.go.kr)에 대신 전달합니다.
+  공공데이터포털은 웹페이지에서 직접 오는 호출을 막기 때문에(CORS) 이 중계가 필요합니다.
+- 인증키는 두 가지 중 편한 방법으로 넣습니다.
+    1) 대시보드의 "인증키 다시 입력"에 입력 → 이 PC의 브라우저에만 저장, 이 서버를 거쳐 공공데이터포털로만 전달
+    2) 환경 변수 DATA_GO_KR_KEY 에 넣고 실행 → 화면에서 따로 입력할 필요 없음
+- 이 PC(127.0.0.1)에서만 접속할 수 있고, 로그에 인증키를 남기지 않습니다. 표준 라이브러리만 씁니다.
+"""
+import argparse, http.server, json, os, re, socket, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dashboard'))
+ENDPOINT = os.environ.get('NARA_ENDPOINT',
+                          'https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoServc02')
+ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo'}
+
+
+def env_key():
+    k = os.environ.get('DATA_GO_KR_KEY', '').strip()
+    return urllib.parse.unquote(k) if '%' in k else k
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=ROOT, **kw)
+
+    def log_message(self, fmt, *args):  # 인증키가 로그에 남지 않게 가림
+        msg = re.sub(r'serviceKey=[^&\s"]*', 'serviceKey=***', fmt % args)
+        sys.stderr.write(f'[{time.strftime("%H:%M:%S")}] {msg}\n')
+
+    def send_json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path)
+        if u.path == '/api/nara/status':
+            return self.send_json(200, {'hasKey': bool(env_key()), 'endpoint': ENDPOINT})
+        if u.path == '/api/nara':
+            return self.relay(urllib.parse.parse_qs(u.query))
+        return super().do_GET()
+
+    def relay(self, q):
+        key = (q.get('serviceKey') or [''])[0].strip() or env_key()
+        if '%' in key:
+            key = urllib.parse.unquote(key)
+        if not key:
+            return self.send_json(400, {'error': '인증키가 없습니다. 화면에서 입력하거나 DATA_GO_KR_KEY를 설정하세요.'})
+        params = {k: v[0] for k, v in q.items() if k in ALLOWED}
+        params.setdefault('type', 'json')
+        url = ENDPOINT + '?' + urllib.parse.urlencode({'serviceKey': key, **params})
+        last = None
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=30) as r:
+                    return self.pass_through(r.status, r.read())
+            except urllib.error.HTTPError as e:
+                return self.pass_through(e.code, e.read())
+            except (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout) as e:
+                last = e
+                time.sleep(1 + attempt)
+        self.send_json(502, {'error': f'공공데이터포털 연결 실패: {getattr(last, "reason", last)}'})
+
+    def pass_through(self, code, body):
+        try:
+            json.loads(body.decode('utf-8'))
+        except (ValueError, UnicodeDecodeError):
+            text = re.sub(r'\s+', ' ', body.decode('utf-8', 'replace'))[:200]
+            m = re.search(r'<returnAuthMsg>([^<]*)</returnAuthMsg>.*?<returnReasonCode>([^<]*)<', text)
+            msg = f'{m.group(1)} (코드 {m.group(2)})' if m else f'JSON이 아닌 응답(HTTP {code}): {text}'
+            return self.send_json(502, {'error': msg})
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def free_port(start):
+    for p in range(start, start + 20):
+        with socket.socket() as s:
+            try:
+                s.bind(('127.0.0.1', p))
+                return p
+            except OSError:
+                continue
+    sys.exit('사용할 수 있는 포트가 없습니다.')
+
+
+def main():
+    ap = argparse.ArgumentParser(description='대시보드 실행 + 나라장터 API 중계')
+    ap.add_argument('--port', type=int, default=8765)
+    ap.add_argument('--no-browser', action='store_true', help='브라우저를 자동으로 열지 않음')
+    a = ap.parse_args()
+    if not os.path.exists(os.path.join(ROOT, 'index.html')):
+        sys.exit('dashboard/index.html이 없습니다. 먼저 python scripts/build_dashboard.py 를 실행하세요.')
+    port = free_port(a.port)
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    url = f'http://localhost:{port}/'
+    print(f'대시보드: {url}   (끝내려면 이 창에서 Ctrl+C)')
+    print('인증키: ' + ('환경 변수 DATA_GO_KR_KEY 사용' if env_key() else '화면의 "인증키 다시 입력"에 넣어 주세요'))
+    if not a.no_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print('\n종료합니다.')
+
+
+if __name__ == '__main__':
+    main()
