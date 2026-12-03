@@ -6418,6 +6418,7 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
       btn.disabled=false;
       var m=e&&e.message?e.message:String(e);
       if(!RELAY&&/fetch|network|load/i.test(m))m='브라우저가 공공데이터포털 직접 호출을 막습니다. "대시보드 실행"(중계 서버)으로 열어 주세요';
+      else if(RELAY&&/fetch|network|load/i.test(m))m='중계 서버가 꺼져 있습니다. 파워셸에서 python scripts\\serve_dashboard.py 를 다시 실행한 뒤 새로 열린 창에서 눌러 주세요';
       say('불러오기 실패: '+m);return;
     }
     var have=new Set(MV.rows.map(function(r){return r[8]}).filter(Boolean)),add=0;
