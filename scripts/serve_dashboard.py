@@ -19,7 +19,13 @@ BASE = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService'
 ENDPOINTS = ([os.environ['NARA_ENDPOINT']] if os.environ.get('NARA_ENDPOINT') else []) + [
     BASE + '02/getBidPblancListInfoServc02', BASE + '/getBidPblancListInfoServc']
 ENDPOINT = ENDPOINTS[0]
-ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo'}
+ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo',
+           'bidNtceNm', 'ntceInsttNm', 'dminsttNm'}
+
+
+def srch(ep):
+    """목록 조회 주소 → '나라장터 검색조건' 조회 주소(공고명·기관명으로 걸러서 받음)."""
+    return re.sub(r'(getBidPblancListInfoServc)(\d*)$', r'\1PPSSrch\2', ep)
 
 
 def env_key():
@@ -140,14 +146,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         params.setdefault('type', 'json')
         global ENDPOINT
         order = [ENDPOINT] + [e for e in ENDPOINTS if e != ENDPOINT]
+        use_srch = (q.get('op') or [''])[0] == 'srch'  # 대시보드 버튼은 공고명 검색으로 범위를 좁혀 받음
         best = None  # (점수, 주소, 코드, 본문): 결과 있음 3 > 인증키는 통과 2 > 그 밖 1
         for ep in order:
-            code, body, info = fetch(ep, key, params)
-            log(f'  ↳ {ep.rsplit("/", 1)[-1]}: {info}')
+            url_ep = srch(ep) if use_srch else ep
+            code, body, info = fetch(url_ep, key, params)
+            word = f" [{params['bidNtceNm']}]" if params.get('bidNtceNm') else ''
+            log(f'  ↳ {url_ep.rsplit("/", 1)[-1]}{word}: {info}')
             score = 3 if code == 200 and has_rows(body) else 1 if key_error(body) or code >= 400 else 2
             if best is None or score > best[0]:
                 best = (score, ep, code, body)
-            if score == 3:
+            if score >= 2:  # 인증키가 통한 주소면 0건이어도 그대로 씀
                 break
         if best[0] >= 2:
             ENDPOINT = best[1]

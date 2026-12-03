@@ -18,7 +18,9 @@ import argparse, datetime as dt, json, os, re, sys, time, urllib.error, urllib.p
 
 BASE = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService'
 # 대시보드(index.html "지금 불러오기")가 쓰는 주소. 응답이 없으면 아래 후보를 차례로 시도합니다.
-ENDPOINTS = [BASE + '02/getBidPblancListInfoServc02', BASE + '/getBidPblancListInfoServc']
+ENDPOINTS = [BASE + '02/getBidPblancListInfoServcPPSSrch02', BASE + '/getBidPblancListInfoServcPPSSrch']
+# 과업 범위 낱말로 공고명을 검색해 받습니다(전체 용역 공고는 하루 1천 건이 넘어 다 받지 않음). 대시보드 버튼과 같은 목록.
+WORDS = ['교육', 'AI', '인공지능', '생성형', '에이전트', '해커톤', '캠프', '경진', '챌린지', '바이브', '데이터', '워크숍', '아카데미']
 
 # ── 대시보드 index.html의 필터를 그대로 옮긴 것 (바꿀 때는 두 곳을 같이 바꾸세요) ──
 ORG = re.compile(r'대학|산학|산단|과학기술원|교육대|전문대|캠퍼스|평생교육원|대학원|사업단|RISE|LINC|링크|혁신융합|앵커|연구소|KAIST|DGIST|GIST|UNIST|POSTECH', re.I)   # 수요기관이 대학·산단 등
@@ -38,10 +40,10 @@ def get_key():
     return urllib.parse.unquote(key) if '%' in key else key
 
 
-def call(endpoint, key, bgn, end, page, rows):
+def call(endpoint, key, bgn, end, page, rows, word=''):
     q = urllib.parse.urlencode({'serviceKey': key, 'pageNo': page, 'numOfRows': rows, 'inqryDiv': 1,
                                 'inqryBgnDt': bgn.strftime('%Y%m%d0000'), 'inqryEndDt': end.strftime('%Y%m%d2359'),
-                                'type': 'json'})
+                                'bidNtceNm': word, 'type': 'json'})
     last = None
     for attempt in range(4):
         try:
@@ -117,7 +119,7 @@ def main():
     ap.add_argument('--to', dest='end', required=True, help='공고 게시 종료일 YYYY-MM-DD')
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'dashboard', 'src', 'data', 'nara.js'))
     ap.add_argument('--days', type=int, default=7, help='한 번에 조회할 기간(일). 기본 7일')
-    ap.add_argument('--rows', type=int, default=999, help='페이지당 건수')
+    ap.add_argument('--rows', type=int, default=100, help='페이지당 건수')
     a = ap.parse_args()
     start, end = dt.date.fromisoformat(a.start), dt.date.fromisoformat(a.end)
     key = get_key()
@@ -125,7 +127,7 @@ def main():
     endpoint = None
     for ep in ENDPOINTS:
         try:
-            call(ep, key, start, start, 1, 1)
+            call(ep, key, start, start, 1, 1, '교육')
             endpoint = ep
             break
         except RuntimeError as e:
@@ -136,25 +138,26 @@ def main():
 
     seen, raw, kept = set(), 0, {}
     for b, e in windows(start, end, a.days):
-        page, got, total = 1, 0, None
-        while True:
-            items, total = call(endpoint, key, b, e, page, a.rows)
-            raw += len(items); got += len(items)
-            for x in items:
-                no = x.get('bidNtceNo')
-                ver = (no, x.get('bidNtceOrd'))
-                if ver in seen:
-                    continue
-                seen.add(ver)
-                if keep(x):
-                    r = to_row(x)
-                    prev = kept.get(no)
-                    if prev is None or str(x.get('bidNtceOrd') or '') >= prev[1]:  # 같은 공고는 최신 차수만
-                        kept[no] = (r, str(x.get('bidNtceOrd') or ''))
-            if not items or got >= total:
-                break
-            page += 1
-        print(f'  {b} ~ {e}: 전체 {total}건 → 누적 선별 {len(kept)}건')
+        for word in WORDS:
+            page, got, total = 1, 0, None
+            while True:
+                items, total = call(endpoint, key, b, e, page, a.rows, word)
+                raw += len(items); got += len(items)
+                for x in items:
+                    no = x.get('bidNtceNo')
+                    ver = (no, x.get('bidNtceOrd'))
+                    if ver in seen:
+                        continue
+                    seen.add(ver)
+                    if keep(x):
+                        r = to_row(x)
+                        prev = kept.get(no)
+                        if prev is None or str(x.get('bidNtceOrd') or '') >= prev[1]:  # 같은 공고는 최신 차수만
+                            kept[no] = (r, str(x.get('bidNtceOrd') or ''))
+                if not items or got >= total:
+                    break
+                page += 1
+        print(f'  {b} ~ {e}: 누적 선별 {len(kept)}건')
 
     rows = sorted((r for r, _ in kept.values()), key=lambda r: (r[0], r[8]), reverse=True)
     meta = {'at': dt.date.today().isoformat(), 'range': [a.start, a.end], 'endpoint': endpoint,

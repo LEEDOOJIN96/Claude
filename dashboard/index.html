@@ -6401,12 +6401,13 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     if(!key&&!relayKey){document.getElementById('g2b-keybox').hidden=false;say('인증키를 입력해 주세요');return}
     var MV=window.__MATCHV;if(!MV||!MV.rows){say('이 화면에서는 불러오기를 쓸 수 없습니다');return}
     var btn=document.getElementById('g2b-btn');btn.disabled=true;say('불러오는 중…');
+    var WORDS=['교육','AI','인공지능','생성형','에이전트','해커톤','캠프','경진','챌린지','바이브','데이터','워크숍','아카데미'];
     var end=new Date(),bgn=new Date(end.getTime()-14*864e5),got=[],calls=0,capped=false,seen=0;
     /* 한 구간을 페이지 단위로 받는다. '입력범위값 초과'(코드 07)이면 한 번에 받는 건수를 줄이고, 그래도 안 되면 기간을 반으로 나눠 다시 받는다. */
-    async function one(b0,e0,page,rows){
+    async function one(b0,e0,page,rows,kw){
       if(++calls>150){capped=true;return null}
-      var qs='pageNo='+page+'&numOfRows='+rows+'&inqryDiv=1&inqryBgnDt='+fmt(b0)+'&inqryEndDt='+fmt(e0)+'&type=json';
-      var u=RELAY?RELAY+'?'+qs+(key?'&serviceKey='+encodeURIComponent(key):''):EP+'?serviceKey='+encodeURIComponent(key)+'&'+qs;
+      var qs='pageNo='+page+'&numOfRows='+rows+'&inqryDiv=1&inqryBgnDt='+fmt(b0)+'&inqryEndDt='+fmt(e0)+'&bidNtceNm='+encodeURIComponent(kw)+'&type=json';
+      var u=RELAY?RELAY+'?op=srch&'+qs+(key?'&serviceKey='+encodeURIComponent(key):''):EP.replace(/Servc(\d*)$/,'ServcPPSSrch$1')+'?serviceKey='+encodeURIComponent(key)+'&'+qs;
       var r=await fetch(u);var j=null;try{j=await r.json()}catch(_){}
       var er=apiErr(j);if(er)throw new Error(er);
       if(!r.ok||!j)throw new Error('HTTP '+r.status);
@@ -6414,27 +6415,32 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
       var it=b.items;if(it&&it.item)it=it.item;if(!Array.isArray(it))it=it?[it]:[];
       return {it:it,total:+b.totalCount||0};
     }
-    async function span(b0,e0,rows){
+    async function span(b0,e0,rows,kw){
       var out=[],total=0;
       for(var page=1;page<=30;page++){
         var res;
-        try{res=await one(b0,e0,page,rows)}catch(e){
+        try{res=await one(b0,e0,page,rows,kw)}catch(e){
           if(page===1&&/코드 0?7\b/.test(e.message||'')){
-            if(rows>100)return span(b0,e0,100);
+            if(rows>100)return span(b0,e0,100,kw);
             if(e0-b0>864e5){var mid=new Date(b0.getTime()+Math.floor((e0-b0)/2/6e4)*6e4);
-              return (await span(b0,mid,rows)).concat(await span(new Date(mid.getTime()+6e4),e0,rows))}
+              return (await span(b0,mid,rows,kw)).concat(await span(new Date(mid.getTime()+6e4),e0,rows,kw))}
           }
           throw e;
         }
         if(!res)break;
         out=out.concat(res.it);total=res.total||total;
-        seen+=res.it.length;say('불러오는 중… '+seen+'건');
+        seen+=res.it.length;say('불러오는 중… ['+kw+'] '+seen+'건');
         if(out.length>=total||!res.it.length)break;
       }
       return out;
     }
     try{
-      got=await span(bgn,end,200);
+      /* 과업 범위(교육·AI·해커톤·캠프 등) 낱말로 공고명을 검색해 받는다 — 전체 용역 공고(하루 1천 건 이상)를 다 받지 않도록. */
+      var byNo={};
+      for(var w=0;w<WORDS.length;w++){
+        (await span(bgn,end,100,WORDS[w])).forEach(function(x){if(x&&x.bidNtceNo&&!byNo[x.bidNtceNo+'|'+x.bidNtceOrd]){byNo[x.bidNtceNo+'|'+x.bidNtceOrd]=1;got.push(x)}});
+        if(capped)break;
+      }
     }catch(e){
       btn.disabled=false;
       var m=e&&e.message?e.message:String(e);
@@ -6455,7 +6461,7 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     });
     var now=new Date(),ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
     try{localStorage.setItem(LAST,ts)}catch(e){}
-    say('마지막 불러온 시각 '+ts+' · 최근 14일 '+got.length+'건 중 신규 '+add+'건 추가'+(capped?' (호출 150회에 닿아 일부만 받음)':'')+(got.length?'':' (공공데이터포털이 0건을 돌려줌 — 중계 서버 창의 ↳ 줄을 확인하세요)'));
+    say('마지막 불러온 시각 '+ts+' · 최근 14일 과업 관련 '+got.length+'건 중 신규 '+add+'건 추가'+(capped?' (호출 150회에 닿아 일부만 받음)':'')+(got.length?'':' (공공데이터포털이 0건을 돌려줌 — 중계 서버 창의 ↳ 줄을 확인하세요)'));
     btn.disabled=false;
     var go=document.getElementById('m-go');if(go)go.click();
   }
