@@ -14,8 +14,11 @@
 import argparse, http.server, json, os, re, socket, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dashboard'))
-ENDPOINT = os.environ.get('NARA_ENDPOINT',
-                          'https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoServc02')
+BASE = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService'
+# 응답이 비거나 형식이 다르면 다음 주소를 차례로 시도하고, 처음 결과가 나온 주소를 계속 씁니다.
+ENDPOINTS = ([os.environ['NARA_ENDPOINT']] if os.environ.get('NARA_ENDPOINT') else []) + [
+    BASE + '/getBidPblancListInfoServc', BASE + '02/getBidPblancListInfoServc02']
+ENDPOINT = ENDPOINTS[0]
 ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type', 'bidNtceNo'}
 
 
@@ -24,13 +27,69 @@ def env_key():
     return urllib.parse.unquote(k) if '%' in k else k
 
 
+def log(msg):
+    sys.stderr.write(f'[{time.strftime("%H:%M:%S")}] {msg}\n')
+
+
+def summary(j):
+    """응답 요약(인증키는 응답에 들어 있지 않음): 결과코드·메시지·전체 건수."""
+    def find(o, k):
+        if isinstance(o, dict):
+            if k in o:
+                return o[k]
+            for v in o.values():
+                r = find(v, k)
+                if r is not None:
+                    return r
+        return None
+    code = find(j, 'resultCode') or find(j, 'returnReasonCode')
+    msg = find(j, 'resultMsg') or find(j, 'errMsg') or ''
+    total = find(j, 'totalCount')
+    if code is None and total is None:
+        return '알 수 없는 형식: ' + json.dumps(j, ensure_ascii=False)[:200]
+    return f'결과코드 {code} {msg} · 전체 {total}건'
+
+
+def has_rows(body):
+    try:
+        b = json.loads(body.decode('utf-8'))['response']['body']
+        return int(b.get('totalCount') or 0) > 0
+    except Exception:
+        return False
+
+
+def fetch(ep, key, params):
+    """(HTTP 코드, 본문, 요약) — 연결 실패는 3번까지 다시 시도."""
+    url = ep + '?' + urllib.parse.urlencode({'serviceKey': key, **params})
+    last = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                code, body = r.status, r.read()
+            break
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read()
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout) as e:
+            last = e
+            time.sleep(1 + attempt)
+    else:
+        err = f'공공데이터포털 연결 실패: {getattr(last, "reason", last)}'
+        return 502, json.dumps({'error': err}, ensure_ascii=False).encode('utf-8'), err
+    try:
+        info = f'HTTP {code} · ' + summary(json.loads(body.decode('utf-8')))
+    except (ValueError, UnicodeDecodeError):
+        info = f'HTTP {code} · JSON 아님: ' + re.sub(r'\s+', ' ', body.decode('utf-8', 'replace'))[:200]
+    return code, body, info
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
     def log_message(self, fmt, *args):  # 인증키가 로그에 남지 않게 가림
         msg = re.sub(r'serviceKey=[^&\s"]*', 'serviceKey=***', fmt % args)
-        sys.stderr.write(f'[{time.strftime("%H:%M:%S")}] {msg}\n')
+        log(msg)
 
     def send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode('utf-8')
@@ -57,18 +116,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(400, {'error': '인증키가 없습니다. 화면에서 입력하거나 DATA_GO_KR_KEY를 설정하세요.'})
         params = {k: v[0] for k, v in q.items() if k in ALLOWED}
         params.setdefault('type', 'json')
-        url = ENDPOINT + '?' + urllib.parse.urlencode({'serviceKey': key, **params})
-        last = None
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(url, timeout=30) as r:
-                    return self.pass_through(r.status, r.read())
-            except urllib.error.HTTPError as e:
-                return self.pass_through(e.code, e.read())
-            except (urllib.error.URLError, TimeoutError, ConnectionError, socket.timeout) as e:
-                last = e
-                time.sleep(1 + attempt)
-        self.send_json(502, {'error': f'공공데이터포털 연결 실패: {getattr(last, "reason", last)}'})
+        global ENDPOINT
+        order = [ENDPOINT] + [e for e in ENDPOINTS if e != ENDPOINT]
+        result = None
+        for ep in order:
+            code, body, info = fetch(ep, key, params)
+            log(f'  ↳ {ep.rsplit("/", 1)[-1]}: {info}')
+            if result is None or (code == 200 and has_rows(body)):
+                result = (code, body)
+            if code == 200 and has_rows(body):
+                ENDPOINT = ep
+                break
+        self.pass_through(*result)
 
     def pass_through(self, code, body):
         try:

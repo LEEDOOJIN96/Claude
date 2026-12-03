@@ -1011,8 +1011,9 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     if(j&&j.error)return j.error;
     var h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;
     if(h)return (CODE[h.returnReasonCode]||h.errMsg||'API 오류')+' (코드 '+h.returnReasonCode+')';
-    var hd=j&&j.response&&j.response.header;
-    if(hd&&hd.resultCode&&hd.resultCode!=='00')return (CODE[String(+hd.resultCode)]||hd.resultMsg||'API 오류')+' (코드 '+hd.resultCode+')';
+    var hd=(function f(o){if(!o||typeof o!=='object')return null;if(o.resultCode!=null)return o;for(var k in o){var r=f(o[k]);if(r)return r}return null})(j);
+    if(hd&&hd.resultCode&&hd.resultCode!=='00')return (CODE[String(+hd.resultCode)]||hd.resultMsg||'API 오류')+' (코드 '+hd.resultCode+(hd.resultMsg?' '+hd.resultMsg:'')+')';
+    if(j&&!j.response)return '예상과 다른 응답: '+JSON.stringify(j).slice(0,160);
     return '';
   }
   async function run(){
@@ -1054,7 +1055,7 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     });
     var now=new Date(),ts=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
     try{localStorage.setItem(LAST,ts)}catch(e){}
-    say('마지막 불러온 시각 '+ts+' · 최근 14일 '+got.length+'건 중 신규 '+add+'건 추가');
+    say('마지막 불러온 시각 '+ts+' · 최근 14일 '+got.length+'건 중 신규 '+add+'건 추가'+(got.length?'':' (공공데이터포털이 0건을 돌려줌 — 중계 서버 창의 ↳ 줄을 확인하세요)'));
     btn.disabled=false;
     var go=document.getElementById('m-go');if(go)go.click();
   }
