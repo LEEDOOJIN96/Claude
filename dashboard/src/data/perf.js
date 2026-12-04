@@ -1,7 +1,7 @@
 // 수행실적: 노션 사업 관리 DB 실적 (탭 "수행실적", 공통 수행실적 패널)
 // 이 파일은 대시보드(index.html)가 <script src>로 읽습니다. 수집 스크립트가 덮어쓸 수 있습니다.
 const PERF = {
-  "at": "2026-12-03",
+  "at": "2026-12-04",
   "rows": [
     ["KT DS", "MS AI 개발역량 향상과정", 459920000, "완료", "2025.11", ["AI 개발·에이전트"], null, "https://app.notion.com/p/208137efedf680618977f24fc445c5cd"],
     ["연세대학교 디지털미디어서비스팀 (학부생)", "연세 AX(AI Transformation) 역량 강화 교육", 336000000, "진행 중", "", ["대학"], null, "https://app.notion.com/p/32f137efedf68071a7b9c5b22bb7094c"],
@@ -40,7 +40,7 @@ const PERF = {
     ["한국공학대학교", "로봇 AI/SW 기초/심화/전문가 교육", 21890000, "진행 중", "", ["대학"], null, "https://app.notion.com/p/396137efedf6804cbfb5edb218f5d0c1"],
     ["SK텔레콤", "비개발자 대상 Agentic AI 교육", 21760000, "완료", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/2e9137efedf6807ab0c0d8d591f34379"],
     ["미래엔", "DX지원실 Claude Code Agent 심화과정", 20200000, "완료", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/381137efedf681f9bd24deeb2bca50dd"],
-    ["성남시 청소년 청년재단", "청소년청년재단 바이브코딩", 20000000, "진행 중", "", ["AI 개발·에이전트", "공공"], null, "https://app.notion.com/p/387137efedf68031a189d2199abb3321"],
+    ["성남시 청소년 청년재단", "청소년청년재단 바이브코딩", 20000000, "완료", "", ["AI 개발·에이전트", "공공"], null, "https://app.notion.com/p/387137efedf68031a189d2199abb3321"],
     ["연세대학교 학술정보서비스팀 (대학원생)", "연구력강화워크숍: AI 활용 논문 작성 교육", 20000000, "진행 중", "", ["대학", "캠프·해커톤"], null, "https://app.notion.com/p/3d8137efedf680899b8ac295e9bd5b32"],
     ["한국장애인고용공단", "AI 역량 강화 교육과정 (중급)", 20000000, "완료", "2025.12", ["공공"], null, "https://app.notion.com/p/28d137efedf68028915ddce31c344fc8"],
     ["한국공학대학교", "디지털 트윈으로 만나는 Physical AI 과정", 19900000, "완료", "2025.12", ["대학"], null, "https://app.notion.com/p/268137efedf681258db2c2f351840e3a"],
@@ -49,7 +49,7 @@ const PERF = {
     ["도쿄일렉트론코리아", "도쿄일렉트론 RAG 교육", 19030000, "완료", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/32d137efedf68067aca3fccef886a6c8"],
     ["한국에너지공과대학교(1차/2차)", "지역산업 AX혁신 역량강화 전문교육", 18000000, "완료", "", ["대학"], null, "https://app.notion.com/p/397137efedf68182a179d1d874ebda88"],
     ["삼성전자 MX사업부(구미)", "AX조직을 위한 에이전틱 AI 실무 교육", 16900000, "완료", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/3a6137efedf680a08036cec8343f1066"],
-    ["한국기계연구원", "AI 인증 제도 및 교육 과정 운영", 16415000, "진행 중", "", ["공공"], null, "https://app.notion.com/p/2fc137efedf680d2bdcaf786b85b9ad9"],
+    ["한국기계연구원", "AI 인증 제도 및 교육 과정 운영", 16415000, "완료", "", ["공공"], null, "https://app.notion.com/p/2fc137efedf680d2bdcaf786b85b9ad9"],
     ["카카오", "26 카카오 신입 공채 온보딩 : 테크 직군 대상 직무 교육(Agentic AI System의 이해)", 16400000, "완료", "2026.02", ["AI 개발·에이전트"], null, "https://app.notion.com/p/2bd137efedf680ae809ecb4fe540d969"],
     ["이화여자대학교", "26년도 이화 오픈 아카데미(입주 스타트업 대상 Agent 교육)", 15000000, "진행 중", "", ["대학", "AI 개발·에이전트"], null, "https://app.notion.com/p/2cc137efedf68137a2ecd5f17644cb19"],
     ["강원경제진흥원", "강원 지역 기업 종사자 및 대학생 대상 이론 강의", 13800000, "완료", "2025.12", ["대학", "공공"], null, "https://app.notion.com/p/27f137efedf680ee809ad82396920c91"],
@@ -62,7 +62,7 @@ const PERF = {
     ["ETRI", "바이브코딩 교육", 10040000, "완료", "2025.11", ["AI 개발·에이전트", "공공"], null, "https://app.notion.com/p/22a137efedf680f799ede1d15ff7e15f"],
     ["KCB (코리아크레딧뷰로)", "KCB Qwencode 활용 교육(개발자/비개발자)", 10000000, "완료", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/35e137efedf6803d9d23e64fc49037fa"],
     ["안산시청", "공무원 대상 안산 임팩트 챌린지", 10000000, "완료", "", ["캠프·해커톤", "공공"], null, "https://app.notion.com/p/32c137efedf68021ab35cb7b5b9d1e1a"],
-    ["인천대학교 학부생 세미나, 대학원생 캠프", "학부생, 대학원생 교육", 9900000, "진행 중", "", ["대학", "캠프·해커톤"], null, "https://app.notion.com/p/373137efedf680f99160ce13392fdb53"],
+    ["인천대학교 학부생 세미나, 대학원생 캠프", "학부생, 대학원생 교육", 9900000, "완료", "", ["대학", "캠프·해커톤"], null, "https://app.notion.com/p/373137efedf680f99160ce13392fdb53"],
     ["한화시스템", "AI 프론티어 양성 과정", 9600000, "완료", "2025.09", [], null, "https://app.notion.com/p/256137efedf680ac83dad64ea2ccac15"],
     ["광운대학교 산학협력단", "청년도전지원사업 실무형 AI 교육", 9120000, "완료", "", ["대학", "공공"], null, "https://app.notion.com/p/2f0137efedf680bf93e6e20f85cf7d95"],
     ["티엔에이치", "(개발자) AI 에이전트개발 실무 교육, (기획/디자인) 정책 변경 영향 분석과 UX 시안 교육", 9000000, "확정", "", ["AI 개발·에이전트"], null, "https://app.notion.com/p/415137efedf6810cb6d8c3a2a6e4d5a6"],
