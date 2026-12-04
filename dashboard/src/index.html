@@ -1214,6 +1214,32 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
       var p=r0.slice();p[8]=x.no;
       var b=link(p,bids,'bidNtceNo',function(y){return String((y.dminsttNm||'')+' '+(y.ntceInsttNm||''))},function(y){return String(y.bidNtceNm||'')});
       if(b){status[x.no]=bidSt(b);moved.bid++}});
+    /* 2-2) 따라잡기: 단계 확인을 한 번도 안 한 발주계획·사전규격 공고는 공고일부터 이번 기간 전까지를 한 번만 검색.
+            (증분 조회는 '지난번 이후'만 보므로 그 전에 넘어간 것을 놓치지 않게) 확인한 공고는 g2b-chk에 적어 다시 하지 않음 */
+    var chk={};try{chk=JSON.parse(localStorage.getItem('g2b-chk')||'{}')||{}}catch(e){}
+    function words(nm){var t=String(nm).replace(/\[[^\]]*\]|\([^)]*\)|「|」|『|』|<[^>]*>/g,' ').split(/[\s,·]+/).filter(function(w){
+      return w.length>=2&&!/^\d|대학교|산학협력단|사업단|용역|운영|업체|선정|위탁|사업|프로그램|교육|과정/.test(w)});
+      t.sort(function(x,y){return y.length-x.length});return t.slice(0,2)}
+    function newest(list,ok,orgOf,dt){var h=null;list.forEach(function(x){if(orgOf(x).indexOf(ok)>=0&&(!h||String(dt(x))>String(dt(h))))h=x});return h}
+    var late=track.filter(function(r){var n=String(r[8]);return !status[n]&&!chk[n]&&(!r[0]||r[0]<iso(from))}).slice(0,30),caught=0;
+    for(var i=0;i<late.length&&!capped;i++){
+      var r=late[i],n=String(r[8]),ok=orgKey(r[1]),ws=words(r[2]),b0=r[0]?new Date(r[0]+'T00:00:00'):new Date(now-120*864e5),sp=null,bd=null,err=false;
+      if(now-b0>120*864e5)b0=new Date(now-120*864e5);
+      say('예전 공고 단계 확인 중… '+(i+1)+'/'+late.length+' '+String(r[2]).slice(0,24));
+      for(var k=0;k<ws.length&&!bd&&!capped;k++){
+        var q=encodeURIComponent(ws[k]);
+        try{bd=newest(await span('bid','bidNtceNm='+q+'&inqryDiv=1',b0,from,100,true),ok,function(x){return String((x.dminsttNm||'')+' '+(x.ntceInsttNm||''))},function(x){return x.bidNtceDt})}
+        catch(e){if(e.auth||e.limit||/fetch|network|load/i.test(e.message||'')){err=true;break}err=true;fails.push('예전 공고 ['+String(r[2]).slice(0,16)+'] 본공고: '+(e.message||e))}
+        if(!sp&&!/BD/.test(n)&&!skip.spec){
+          try{sp=newest(await span('spec','prdctClsfcNoNm='+q+'&inqryDiv=1',b0,from,100,true),ok,function(x){return String((x.rlDminsttNm||'')+' '+(x.orderInsttNm||''))},function(x){return x.rcptDt||x.rgstDt})}
+          catch(e){if(e.auth){skip.spec=1}else{err=true;if(!(e.limit||/fetch|network|load/i.test(e.message||'')))fails.push('예전 공고 ['+String(r[2]).slice(0,16)+'] 사전규격: '+(e.message||e))}}
+        }
+      }
+      if(sp){status[n]=specSt(sp);moved.spec++;caught++;if(bd){status[sp.bfSpecRgstNo]=bidSt(bd);moved.bid++}}
+      else if(bd){status[n]=bidSt(bd);moved.bid++;caught++}
+      if(!err&&!capped)chk[n]=iso(now);
+    }
+    try{localStorage.setItem('g2b-chk',JSON.stringify(chk))}catch(e){}
     /* 3) 이미 있는 본공고: 정정공고로 마감·개찰 일정이 바뀌었으면 고침 */
     var byRow={};MV.rows.forEach(function(r){byRow[r[8]]=r});
     bids.forEach(function(x){var r=byRow[x.bidNtceNo];if(!r||used[x.bidNtceNo])return;used[x.bidNtceNo]=1;
