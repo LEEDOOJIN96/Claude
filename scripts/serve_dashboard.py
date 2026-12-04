@@ -25,6 +25,16 @@ ENDPOINTS = {
     'plan': [API + 'ao/OrderPlanSttusService/getOrderPlanSttusListServc',
              API + 'ao/OrderPlanSttusService02/getOrderPlanSttusListServc02'],
 }
+# 계약과정통합공개서비스: 나라장터 통합검색 상세화면처럼 발주계획-사전규격-입찰공고-개찰(낙찰)-계약을 공고번호로 이어 줌.
+# 요청 변수 이름이 버전마다 달라 후보 조합을 차례로 시도하고, 응답에 그 번호가 실제로 들어 있는 조합을 기억해 계속 씀.
+CHAIN_EPS = [API + 'ao/CntrctProcssIntgOpenService/getCntrctProcssIntgOpenServc',
+             API + 'ao/CntrctProcssIntgOpenService02/getCntrctProcssIntgOpenServc02',
+             API + 'ad/CntrctProcssIntgOpenService/getCntrctProcssIntgOpenServc',
+             API + 'ad/CntrctProcssIntgOpenService02/getCntrctProcssIntgOpenServc02']
+CHAIN_NAMES = {'DD': ['orderPlanNo', 'orderPlanUntyNo'], 'BP': ['orderPlanNo', 'orderPlanUntyNo'],
+               'BD': ['bfSpecRgstNo'], 'BK': ['bidNtceNo']}
+CHAIN_OK = {}  # 번호 종류 → (주소, 변수 이름, inqryDiv)
+CHAIN_FAIL = set()  # 모든 조합이 안 된 번호 종류(호출 낭비를 막으려고 서버를 다시 켤 때까지 건너뜀)
 CHOSEN = {k: v[0] for k, v in ENDPOINTS.items()}
 ENDPOINT = CHOSEN['bid']
 ALLOWED = {'pageNo', 'numOfRows', 'inqryDiv', 'inqryBgnDt', 'inqryEndDt', 'type',
@@ -178,6 +188,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         params = {k: v[0] for k, v in q.items() if k in ALLOWED}
         params.setdefault('type', 'json')
         svc = (q.get('svc') or ['bid'])[0]
+        if svc == 'chain':
+            return self.chain(key, (q.get('no') or [''])[0].strip())
         if svc not in ENDPOINTS:
             return self.send_json(400, {'error': f'알 수 없는 서비스: {svc}'})
         order = [CHOSEN[svc]] + [e for e in ENDPOINTS[svc] if e != CHOSEN[svc]]
@@ -197,6 +209,41 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             CHOSEN[svc] = best[1]
         result = best[2:]
         self.pass_through(*result)
+
+    def chain(self, key, no):
+        """공고번호 하나로 계약과정 전체(발주계획·사전규격·입찰공고·개찰)를 받음. 응답에 그 번호가 있어야 성공으로 봄."""
+        m = re.match(r'^R\d\d([A-Z]{2})\d{6,12}$', no)
+        if not m or m.group(1) not in CHAIN_NAMES:
+            return self.send_json(400, {'error': f'공고번호 형식이 아닙니다: {no}'})
+        kind = m.group(1)
+        if kind in CHAIN_FAIL and kind not in CHAIN_OK:
+            return self.send_json(200, {'error': '계약과정통합공개서비스에서 이 번호 종류로 조회하는 방법을 찾지 못함(중계 서버 기록 확인)'})
+        tries = ([CHAIN_OK[kind]] if kind in CHAIN_OK else []) + [
+            (ep, nm, dv) for ep in CHAIN_EPS for nm in CHAIN_NAMES[kind] for dv in ('', '1', '2', '3', '4')]
+        auth_only = True
+        last = None
+        for ep, nm, dv in tries:
+            params = {'pageNo': '1', 'numOfRows': '100', 'type': 'json', nm: no}
+            if dv:
+                params['inqryDiv'] = dv
+            code, body, info = fetch(ep, key, params)
+            log(f'  ↳ 계약과정 {ep.rsplit("/", 1)[-1]} {nm}={no} inqryDiv={dv or "-"}: {info}')
+            if code == 502:
+                return self.send_json(502, json.loads(body.decode('utf-8')))
+            if not key_error(body):
+                auth_only = False
+            if code == 200 and no in body.decode('utf-8', 'replace'):
+                CHAIN_OK[kind] = (ep, nm, dv)
+                return self.pass_through(code, body)
+            last = (code, body)
+            if kind in CHAIN_OK and (ep, nm, dv) == CHAIN_OK[kind] and not key_error(body):
+                # 늘 되던 조합이 결과 없음 → 아직 이어진 단계가 없는 것으로 봄
+                return self.send_json(200, {'response': {'header': {'resultCode': '00'}, 'body': {'items': [], 'totalCount': 0}}})
+        CHAIN_FAIL.add(kind)
+        if auth_only:
+            return self.send_json(200, {'error': '계약과정통합공개서비스 인증키 미등록(공공데이터포털 활용신청 필요) (코드 30)'})
+        return self.send_json(200, {'response': {'header': {'resultCode': '00'}, 'body': {'items': [], 'totalCount': 0}},
+                                    'note': '어느 조합에서도 이 번호가 나오지 않음'})
 
     def pass_through(self, code, body):
         try:
