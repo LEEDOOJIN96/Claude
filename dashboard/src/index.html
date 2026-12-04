@@ -161,7 +161,7 @@
 <dt>정보 우선순위</dt><dd>첨부파일 내용 → 빠진 항목만 나라장터 상세화면(모든 탭)으로 보완. 금액은 사업비(나라장터 사업금액) 기준.</dd></dl></div>
 <div class="card"><h2><span class="gd-n">4</span>공고 현황 단계</h2>
 <div class="gd-st"><b>발주계획</b><i>›</i><b>사전규격</b><i>›</i><b>본공고</b><i>›</i><b>마감</b><i>›</i><b>개찰</b></div>
-<ul class="gd-l" style="margin-top:12px"><li>더 앞선 단계가 있으면 그 단계로 표시합니다(발주계획 &gt; 사전규격 &gt; 본공고 &gt; 마감 &gt; 개찰). "나라장터 실시간 연동"을 누르면 발주계획·사전규격이 본공고로 넘어갔는지, 마감·개찰됐는지 나라장터에서 다시 확인합니다.</li><li>연속사업 예상 타깃은 <b>전년도 공고 정보</b>를 기준으로 봅니다. 1년을 더해 예상일을 만들지 않습니다(전년도 공고가 같은 날짜에 나오지 않기 때문).</li></ul></div>
+<ul class="gd-l" style="margin-top:12px"><li>더 앞선 단계가 있으면 그 단계로 표시합니다(발주계획 &gt; 사전규격 &gt; 본공고 &gt; 마감 &gt; 개찰). "나라장터 실시간 연동"은 지난번 이후 새로 올라온 공고만 받아 새 공고를 더하고, 발주계획→사전규격→본공고로 넘어간 공고와 정정공고로 바뀐 마감·개찰 일정을 고칩니다. 마감·개찰은 그 일시가 지나면 저절로 바뀝니다.</li><li>연속사업 예상 타깃은 <b>전년도 공고 정보</b>를 기준으로 봅니다. 1년을 더해 예상일을 만들지 않습니다(전년도 공고가 같은 날짜에 나오지 않기 때문).</li></ul></div>
 </div>
   </section>
 
@@ -246,8 +246,10 @@ const MATCHV={at:MATCH.at,rows:MATCH.rows.concat(PLANS)};
 window.__g2bApply=function(add,st){
   st=st||{};const have=new Set(MATCHV.rows.map(r=>r[8]).filter(Boolean));
   (add||[]).forEach(r=>{if(Array.isArray(r)&&r[8]&&!have.has(r[8])){MATCHV.rows.push(r.slice());have.add(r[8])}});
-  const keep=MATCHV.rows.filter(r=>{const x=st[r[8]];if(!x)return true;
-    if(x.no&&x.no!==r[8]){if(have.has(x.no))return false;have.add(x.no);r[8]=x.no;const y=st[x.no];if(y)Object.assign(x,{close:y.close||x.close,openg:y.openg||x.openg})}
+  /* 단계가 여러 번 넘어간 경우(발주계획→사전규격→본공고)도 끝까지 따라감 */
+  const keep=MATCHV.rows.filter(r=>{let x=st[r[8]];if(!x)return true;
+    for(let g=0;g<4&&x.no&&x.no!==r[8];g++){if(have.has(x.no))return false;have.add(x.no);r[8]=x.no;const y=st[x.no];if(!y)break;
+      x={no:y.no||x.no,close:y.close||x.close,openg:y.openg||x.openg,url:y.url||x.url,amt:y.amt||x.amt}}
     if(x.url)r[6]=x.url;if(x.close)r[4]=x.close;if(x.openg)r[10]=x.openg;if(!r[3]&&x.amt)r[3]=x.amt;return true});
   MATCHV.rows.splice(0,MATCHV.rows.length,...keep);
 };
@@ -1108,6 +1110,10 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     t.sort(function(x,y){return y.length-x.length});return t[0]||'';
   }
   function orgKey(org){return String(org).split(/\s/)[0].replace(/학교$/,'').replace(/산학협력단|산단/,'')}
+  /* 매일 연동: 지난번에 끝까지 받은 시각 이후에 새로 올라온 발주계획·사전규격·본공고만 받아서
+     ① 새 공고를 더하고 ② 이미 있는 공고의 단계 변화(발주계획→사전규격→본공고, 마감·개찰 일정)를 찾는다.
+     지난 기간을 다시 받지 않으므로 호출이 적고, 한 낱말이 실패해도 나머지는 그대로 반영한다. */
+  var SINCE='g2b-api-since',FIRST_DAYS=3,MAX_DAYS=14;
   async function run(){
     var key='';try{key=localStorage.getItem(KEY)||''}catch(e){}
     var relayKey=false;
@@ -1115,108 +1121,63 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
     if(!key&&!relayKey){document.getElementById('g2b-keybox').hidden=false;say('인증키를 입력해 주세요');return}
     var MV=window.__MATCHV;if(!MV||!MV.rows){say('이 화면에서는 불러오기를 쓸 수 없습니다');return}
     var btn=document.getElementById('g2b-btn');btn.disabled=true;say('불러오는 중…');
-    var now=new Date(),calls=0,capped=false,seen=0,skip={};
+    var now=new Date(),calls=0,capped=false,seen=0,skip={},fails=[];
+    /* 받을 기간: 지난번에 빠짐없이 받은 시각 1시간 전부터 지금까지(처음이면 최근 3일, 오래 비었으면 최근 14일까지만) */
+    var since=null;try{var sv=localStorage.getItem(SINCE);if(sv)since=new Date(sv)}catch(e){}
+    var from=since&&!isNaN(since)?new Date(since.getTime()-36e5):new Date(now-FIRST_DAYS*864e5),gap=false;
+    if(now-from>MAX_DAYS*864e5){from=new Date(now-MAX_DAYS*864e5);gap=true}
     /* 한 번 호출. svc = bid(입찰공고) | spec(사전규격) | plan(발주계획), q = 추가 조건 */
     async function one(svc,q,page,rows,srch){
       if(++calls>200){capped=true;return null}
       var qs='svc='+svc+(srch?'&op=srch':'')+'&pageNo='+page+'&numOfRows='+rows+'&type=json&'+q;
       var r=await fetch(RELAY+'?'+qs+(key?'&serviceKey='+encodeURIComponent(key):''));var j=null;try{j=await r.json()}catch(_){}
-      var er=apiErr(j);if(er){var e=new Error(er);e.auth=/코드 (20|30|31|32)\b/.test(er);throw e}
+      var er=apiErr(j);if(er){var e=new Error(er);e.auth=/코드 (20|30|31|32)\b/.test(er);e.limit=/코드 22\b/.test(er);e.range=/코드 0?7\b/.test(er);throw e}
       if(!r.ok||!j)throw new Error('HTTP '+r.status);
       var b=(j.response&&j.response.body)||{};
       return {it:arr(b.items),total:+b.totalCount||0};
     }
-    /* 기간(b0~e0)을 페이지로 받기. 입력범위값 초과(코드 07)면 건수를 줄이고, 그래도 안 되면 기간을 반씩 나눔 */
+    /* 기간(b0~e0)을 페이지로 받기. 어느 페이지에서든 입력범위값 초과(코드 07)면 기간을 반으로 나눠 다시 받음(1시간까지) */
     async function span(svc,q,b0,e0,rows,srch){
-      var out=[],total=0;
+      var out=[];
       for(var page=1;page<=30;page++){
         var res;
         try{res=await one(svc,q+'&inqryBgnDt='+fmt(b0)+'&inqryEndDt='+fmt(e0),page,rows,srch)}catch(e){
-          if(page===1&&/코드 0?7\b/.test(e.message||'')){
-            if(rows>100)return span(svc,q,b0,e0,100,srch);
-            if(e0-b0>864e5){var mid=new Date(b0.getTime()+Math.floor((e0-b0)/2/6e4)*6e4);
-              return (await span(svc,q,b0,mid,rows,srch)).concat(await span(svc,q,new Date(mid.getTime()+6e4),e0,rows,srch))}
-          }
+          if(e.range&&e0-b0>36e5){var mid=new Date(b0.getTime()+Math.floor((e0-b0)/2/6e4)*6e4);
+            return (await span(svc,q,b0,mid,rows,srch)).concat(await span(svc,q,new Date(mid.getTime()+6e4),e0,rows,srch))}
           throw e;
         }
         if(!res)break;
-        out=out.concat(res.it);total=res.total||total;seen+=res.it.length;
-        if(out.length>=total||!res.it.length)break;
+        out=out.concat(res.it);seen+=res.it.length;
+        if(out.length>=res.total||!res.it.length)break;
       }
       return out;
     }
-    /* 서비스 하나를 낱말별로 검색. 인증키가 이 서비스에 등록 안 됐으면(코드 30 등) 건너뛰고 표시만 */
-    async function byWords(svc,param,extra,b0,e0,label){
+    /* 서비스 하나를 낱말별로 검색. 낱말 하나가 실패하면 기록만 하고 다음 낱말로 넘어감.
+       인증키가 이 서비스에 등록 안 됐으면(코드 30 등) 서비스째 건너뜀. 네트워크·하루 한도 오류는 전체를 멈춤 */
+    async function byWords(svc,param,extra,label){
       var got=[];
       for(var w=0;w<WORDS.length&&!capped;w++){
         say('불러오는 중… '+label+' ['+WORDS[w]+'] · 받은 '+seen+'건');
-        try{got=got.concat(await span(svc,param+'='+encodeURIComponent(WORDS[w])+extra,b0,e0,100,true))}
-        catch(e){if(e.auth&&svc!=='bid'){skip[svc]=1;return got}throw e}
+        try{got=got.concat(await span(svc,param+'='+encodeURIComponent(WORDS[w])+extra,from,now,100,true))}
+        catch(e){
+          if(e.auth&&svc!=='bid'){skip[svc]=1;return got}
+          if(e.auth||e.limit||/fetch|network|load/i.test(e.message||''))throw e;
+          fails.push(label+' ['+WORDS[w]+']: '+(e.message||e));
+        }
       }
       return got;
     }
-    var have=new Set(MV.rows.map(function(r){return r[8]}).filter(Boolean)),added=[],status={},changed=0,fail=0;
+    var have=new Set(MV.rows.map(function(r){return r[8]}).filter(Boolean)),added=[],status={},fresh=[];
     try{added=JSON.parse(localStorage.getItem('g2b-added')||'[]')}catch(e){}
     try{status=JSON.parse(localStorage.getItem('g2b-status')||'{}')}catch(e){}
-    var fresh=[];
     function addRow(r){if(!r[8]||have.has(r[8]))return 0;MV.rows.push(r);added.push(r);fresh.push(r);have.add(r[8]);return 1}
-    var nNew=0,bids=[];
+    function uniq(a,k){var m={};a.forEach(function(x){var n=x[k];if(!n)return;var p=m[n];if(!p||String(x.bidNtceOrd||'')>String(p.bidNtceOrd||''))m[n]=x});return Object.keys(m).map(function(n){return m[n]})}
+    var nNew=0,moved={spec:0,bid:0,date:0},plans=[],specs=[],bids=[];
     try{
-      /* 1) 본공고: 최근 14일 */
-      bids=await byWords('bid','bidNtceNm','&inqryDiv=1',new Date(now-14*864e5),now,'본공고');
-      bids.forEach(function(x){
-        var nm=String(x.bidNtceNm||''),org=String(x.dminsttNm||x.ntceInsttNm||'');
-        if(!x.bidNtceNo||!keepNm(org,nm))return;
-        nNew+=addRow([String(x.bidNtceDt||'').slice(0,10),org,nm,amtOf(x.presmptPrce,x.asignBdgtAmt),String(x.bidClseDt||'').slice(0,16),'나라장터',bidUrl(x),kind(nm),x.bidNtceNo,'',String(x.opengDt||'').slice(0,16)]);
-      });
-      /* 2) 사전규격: 최근 30일 접수 (활용신청이 돼 있을 때만) */
-      var specs=await byWords('spec','prdctClsfcNoNm','&inqryDiv=1',new Date(now-30*864e5),now,'사전규격');
-      specs.forEach(function(x){
-        var nm=String(x.prdctClsfcNoNm||''),org=String(x.rlDminsttNm||x.orderInsttNm||'');
-        if(!x.bfSpecRgstNo||!keepNm(org,nm))return;
-        nNew+=addRow([String(x.rcptDt||x.rgstDt||'').slice(0,10),org,nm,amtOf(x.asignBdgtAmt),String(x.opninRgstClseDt||'').slice(0,16),'나라장터','https://www.g2b.go.kr/link/PRVA004_02/single/?bfSpecRegNo='+x.bfSpecRgstNo,kind(nm),x.bfSpecRgstNo]);
-      });
-      /* 3) 발주계획: 지난달~6개월 뒤 발주 예정, 최근 90일 게시 (활용신청이 돼 있을 때만) */
-      if(!capped){
-        var m0=new Date(now.getFullYear(),now.getMonth()-1,1),m1=new Date(now.getFullYear(),now.getMonth()+6,1);
-        var plans=await byWords('plan','bizNm','&orderBgnYm='+ym(m0)+'&orderEndYm='+ym(m1),new Date(now-90*864e5),now,'발주계획');
-        plans.forEach(function(x){
-          var nm=String(x.bizNm||''),org=String(x.orderInsttNm||'');
-          if(!x.orderPlanUntyNo||!keepNm(org,nm))return;
-          var r=['',org,nm,amtOf(x.sumOrderAmt,x.orderContrctAmt),'','나라장터','https://www.g2b.go.kr/link/PRPA018_01/single/?oderPlanNo='+x.orderPlanUntyNo,kind(nm),x.orderPlanUntyNo];
-          r[0]=String(x.nticeDt||'').slice(0,10)||(x.orderYear&&x.orderMnth?x.orderYear+'-'+pad(+x.orderMnth)+'-01':'');
-          nNew+=addRow(r);
-          var linked=String(x.bidNtceNoList||'').match(/R\d\dBK\d+/);  /* 발주계획에 본공고 번호가 이미 붙어 있으면 연결 */
-          if(linked){status[x.orderPlanUntyNo]=Object.assign(status[x.orderPlanUntyNo]||{},{no:linked[0]})}
-        });
-      }
-      /* 4) 현황 갱신: 발주계획·사전규격 단계 공고가 본공고로 넘어갔는지, 진행 중 본공고가 마감·개찰됐는지 */
-      var c7=iso(new Date(now-7*864e5)),c30=iso(new Date(now-30*864e5)),byNo={};
-      bids.forEach(function(x){var p=byNo[x.bidNtceNo];if(!p||String(x.bidNtceOrd)>String(p.bidNtceOrd))byNo[x.bidNtceNo]=x});
-      var todo=MV.rows.filter(function(r){var n=String(r[8]||'');
-        if(/^R\d\d(DD|BD|BP)/.test(n))return !(status[n]&&status[n].no);
-        /* 본공고는 최근 14일 검색 결과로 대부분 확인되고, 그 밖에는 마감이 1주 안이거나 마감일 없는 최근 30일 공고만 따로 확인 */
-        return /^R\d\dBK/.test(n)&&!r[10]&&(byNo[n]||(r[4]?r[4].slice(0,10)>=c7:r[0]>=c30))});
-      for(var i=0;i<todo.length&&!capped;i++){
-        var r=todo[i],n=String(r[8]),hit=null;
-        say('현황 확인 중… '+(i+1)+'/'+todo.length+' '+String(r[2]).slice(0,24));
-        try{
-          if(/BK/.test(n)){
-            hit=byNo[n];
-            if(!hit){var res=await one('bid','inqryDiv=2&bidNtceNo='+n,1,10,false);
-              if(res)res.it.forEach(function(x){if(!hit||String(x.bidNtceOrd)>String(hit.bidNtceOrd))hit=x})}
-          }else{
-            var w=core(r[2]),ok=orgKey(r[1]);if(!w)continue;
-            var from=r[0]?new Date(r[0]+'T00:00:00'):new Date(now-90*864e5);
-            var c=await span('bid','bidNtceNm='+encodeURIComponent(w)+'&inqryDiv=1',from,now,100,true);
-            c.filter(function(x){return String((x.dminsttNm||'')+' '+(x.ntceInsttNm||'')).indexOf(ok)>=0})
-             .forEach(function(x){if(!hit||String(x.bidNtceDt)>String(hit.bidNtceDt))hit=x});
-          }
-        }catch(e){if(/fetch|network|load/i.test(e.message||''))throw e;fail++;continue}
-        if(!hit)continue;
-        var o={no:hit.bidNtceNo,close:String(hit.bidClseDt||'').slice(0,16),openg:String(hit.opengDt||'').slice(0,16),url:bidUrl(hit),amt:amtOf(hit.presmptPrce,hit.asignBdgtAmt)};
-        status[n]=o;changed++;
-      }
+      /* 1) 받은 기간에 새로 올라온 공고: 발주계획(게시일)·사전규격(접수일)·본공고(공고일) */
+      plans=uniq(await byWords('plan','bizNm','&inqryDiv=1','발주계획'),'orderPlanUntyNo');
+      specs=uniq(await byWords('spec','prdctClsfcNoNm','&inqryDiv=1','사전규격'),'bfSpecRgstNo');
+      bids=uniq(await byWords('bid','bidNtceNm','&inqryDiv=1','본공고'),'bidNtceNo');
     }catch(e){
       btn.disabled=false;
       var m=e&&e.message?e.message:String(e);
@@ -1224,11 +1185,66 @@ addEventListener('hashchange',()=>{const h0=location.hash.slice(1),h=h0==='trend
         :'이 PC의 중계 서버에 닿지 못했습니다. 바탕화면 "입찰 대시보드"를 켠 뒤 다시 눌러 주세요. 그래도 안 되면 PC 화면에서 연동 → "앱용 파일 저장" → 여기서 "PC 결과 올리기"';
       say('불러오기 실패: '+m);return;
     }
+    function specRow(x){return [String(x.rcptDt||x.rgstDt||'').slice(0,10),String(x.rlDminsttNm||x.orderInsttNm||''),String(x.prdctClsfcNoNm||''),amtOf(x.asignBdgtAmt),String(x.opninRgstClseDt||'').slice(0,16),'나라장터','https://www.g2b.go.kr/link/PRVA004_02/single/?bfSpecRegNo='+x.bfSpecRgstNo,kind(String(x.prdctClsfcNoNm||'')),x.bfSpecRgstNo]}
+    function bidSt(x){return {no:x.bidNtceNo,close:String(x.bidClseDt||'').slice(0,16),openg:String(x.opengDt||'').slice(0,16),url:bidUrl(x),amt:amtOf(x.presmptPrce,x.asignBdgtAmt)}}
+    function specSt(x){var r=specRow(x);return {no:r[8],close:r[4],openg:'',url:r[6],amt:r[3]}}
+    /* 2) 단계 변화 찾기. 대상 = 지금 발주계획·사전규격 단계인 공고.
+          먼저 받은 공고 안에 원래 번호가 적혀 있는지 보고(연결 번호), 없으면 같은 기관 + 공고명 핵심 낱말로 맞춤 */
+    var used={},track=MV.rows.filter(function(r){return /^R\d\d(DD|BP|BD)/.test(String(r[8]||''))});
+    function link(r,list,noKey,orgOf,nmOf){
+      var n=String(r[8]),hit=null;
+      list.forEach(function(x){if(!hit&&!used[x[noKey]]&&JSON.stringify(x).indexOf(n)>=0)hit=x});
+      if(!hit){var w=core(r[2]),ok=orgKey(r[1]);
+        if(w&&ok)list.forEach(function(x){if(!hit&&!used[x[noKey]]&&orgOf(x).indexOf(ok)>=0&&nmOf(x).indexOf(w)>=0)hit=x})}
+      if(hit)used[hit[noKey]]=1;return hit;
+    }
+    /* 발주계획은 사전규격부터 맞추고(본공고까지 나왔으면 아래에서 이어 붙임), 사전규격에 없으면 본공고와 맞춤 */
+    track.forEach(function(r){
+      var n=String(r[8]);
+      if(!/BD/.test(n)){
+        var s=link(r,specs,'bfSpecRgstNo',function(x){return String((x.rlDminsttNm||'')+' '+(x.orderInsttNm||''))},function(x){return String(x.prdctClsfcNoNm||'')});
+        if(s){status[n]=specSt(s);moved.spec++;return}
+      }
+      var b=link(r,bids,'bidNtceNo',function(x){return String((x.dminsttNm||'')+' '+(x.ntceInsttNm||''))},function(x){return String(x.bidNtceNm||'')});
+      if(b){status[n]=bidSt(b);moved.bid++}
+    });
+    /* 이번에 사전규격이 된 공고가 같은 기간에 본공고까지 나왔으면 그것도 이어 붙임 */
+    Object.keys(status).forEach(function(n){var x=status[n];if(!x||!/^R\d\dBD/.test(x.no||'')||status[x.no])return;
+      var r0=MV.rows.filter(function(r){return r[8]===n})[0];if(!r0)return;
+      var p=r0.slice();p[8]=x.no;
+      var b=link(p,bids,'bidNtceNo',function(y){return String((y.dminsttNm||'')+' '+(y.ntceInsttNm||''))},function(y){return String(y.bidNtceNm||'')});
+      if(b){status[x.no]=bidSt(b);moved.bid++}});
+    /* 3) 이미 있는 본공고: 정정공고로 마감·개찰 일정이 바뀌었으면 고침 */
+    var byRow={};MV.rows.forEach(function(r){byRow[r[8]]=r});
+    bids.forEach(function(x){var r=byRow[x.bidNtceNo];if(!r||used[x.bidNtceNo])return;used[x.bidNtceNo]=1;
+      var o=bidSt(x);if(o.close!==String(r[4]||'').slice(0,16)||o.openg!==String(r[10]||'').slice(0,16)){status[x.bidNtceNo]=o;moved.date++}});
+    /* 4) 나머지는 새 공고로 더함(과업 범위 낱말·기관 조건에 맞는 것만) */
+    plans.forEach(function(x){
+      var nm=String(x.bizNm||''),org=String(x.orderInsttNm||'');
+      if(!x.orderPlanUntyNo||!keepNm(org,nm))return;
+      var r=['',org,nm,amtOf(x.sumOrderAmt,x.orderContrctAmt),'','나라장터','https://www.g2b.go.kr/link/PRPA018_01/single/?oderPlanNo='+x.orderPlanUntyNo,kind(nm),x.orderPlanUntyNo];
+      r[0]=String(x.nticeDt||'').slice(0,10)||(x.orderYear&&x.orderMnth?x.orderYear+'-'+pad(+x.orderMnth)+'-01':'');
+      nNew+=addRow(r);
+    });
+    specs.forEach(function(x){if(!x.bfSpecRgstNo||used[x.bfSpecRgstNo]||!keepNm(String(x.rlDminsttNm||x.orderInsttNm||''),String(x.prdctClsfcNoNm||'')))return;nNew+=addRow(specRow(x))});
+    bids.forEach(function(x){
+      var nm=String(x.bidNtceNm||''),org=String(x.dminsttNm||x.ntceInsttNm||'');
+      if(!x.bidNtceNo||used[x.bidNtceNo]||!keepNm(org,nm))return;
+      nNew+=addRow([String(x.bidNtceDt||'').slice(0,10),org,nm,amtOf(x.presmptPrce,x.asignBdgtAmt),String(x.bidClseDt||'').slice(0,16),'나라장터',bidUrl(x),kind(nm),x.bidNtceNo,'',String(x.opengDt||'').slice(0,16)]);
+    });
+    /* 마감·개찰은 공고의 마감일시·개찰일시가 지나면 화면이 스스로 바꿔 표시함(따로 호출하지 않음) */
+    var ok=!fails.length&&!capped;
     var ts=iso(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
-    var msg='마지막 불러온 시각 '+ts+' · 새 공고 '+nNew+'건 · 현황 갱신 '+changed+'건'+(fail?' (확인 못 한 '+fail+'건)':'')+
+    var rng=iso(from)+' ~ '+iso(now);
+    var mv=[moved.spec?'사전규격으로 '+moved.spec:'',moved.bid?'본공고로 '+moved.bid:'',moved.date?'일정 변경 '+moved.date:''].filter(Boolean).join(' · ');
+    var msg='마지막 불러온 시각 '+ts+' ('+rng+')'+' · 새 공고 '+nNew+'건 · 단계 변화 '+(mv||'없음')+
+      (gap?' · 14일 넘게 비어 최근 14일만 확인':'')+
+      (fails.length?' · 일부 실패 '+fails.length+'건(다음에 그 기간부터 다시 받음): '+fails.slice(0,2).join(' / '):'')+
       (skip.spec||skip.plan?' · '+[skip.plan?'발주계획':'',skip.spec?'사전규격':''].filter(Boolean).join('·')+'은 공공데이터포털 활용신청 후 함께 받아집니다':'')+
-      (capped?' · 호출 200회에 닿아 일부만 확인':'');
-    try{localStorage.setItem('g2b-added',JSON.stringify(added.slice(-800)));localStorage.setItem('g2b-status',JSON.stringify(status));localStorage.setItem(LAST,ts)}catch(e){}
+      (capped?' · 호출 200회에 닿아 일부만 확인(다음에 이어 받음)':'');
+    try{localStorage.setItem('g2b-added',JSON.stringify(added.slice(-800)));localStorage.setItem('g2b-status',JSON.stringify(status));localStorage.setItem(LAST,ts);
+      if(ok)localStorage.setItem(SINCE,now.toISOString())}catch(e){}
+    if(fails.length&&window.console)console.warn('나라장터 연동 일부 실패',fails);
     window.__g2bApply([],status);if(window.__mRefresh)window.__mRefresh();
     var shared=false;
     if(DB){try{shared=await dbSave(fresh.map(cleanRow).filter(Boolean),clean(status),ts)}catch(e){msg+=' · 공유 저장 실패: '+(e&&e.message?e.message:e)}}
